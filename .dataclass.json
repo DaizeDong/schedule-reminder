@@ -19,7 +19,6 @@
   "data_sealed": [],
   "fixture": [
     "db.sqlite3.example",
-    "examples.json",
     "registry.json.example",
     "automation/tasks.local.json.example"
   ],
