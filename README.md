@@ -4,6 +4,7 @@ Track todos, events and progress in a crash-safe SQLite store; fire due reminder
 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-orange?style=flat)](https://docs.anthropic.com/en/docs/claude-code)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Built with skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet?style=flat)](https://github.com/DaizeDong/skill-smith)
 
 schedule-reminder is a base other skills build on: they write reminders into it and read task
 progress out of it through the versioned CLI/JSON surface (`api_version`), never the database. It
@@ -104,6 +105,10 @@ integration examples, the Agent Center bus, notification receipts and recovery r
 - Recurrence uses rolling expansion of a supported RRULE subset.
 - Keep the database on a local disk, never a synced or network folder.
 - Agent work needs llmcall's process containment and cleanup evidence; without it a run stays unresolved.
+
+## Acknowledgements and Citation
+
+Built with [skill-smith](https://github.com/DaizeDong/skill-smith) v0.2.0. The scaffold and conformance checks come from skill-smith (MIT); schedule-reminder keeps its own [LICENSE](LICENSE). To cite schedule-reminder, use [CITATION.cff](CITATION.cff) ("Cite this repository" on GitHub).
 
 ## License
 

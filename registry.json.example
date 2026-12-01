@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "guild_id": "000000000000000001",
+  "reader": {
+    "bot_token_ref": "cv://example/bot-token"
+  },
+  "big_brother": {
+    "user_id": "000000000000000002"
+  },
+  "streams": {
+    "reminders": {
+      "webhook": "https://example.com/webhooks/reminders"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "tasks": {
+    "schedule-reminder/scheduleremindertick": {
+      "enabled": true,
+      "category": "category-1",
+      "description": "Synthetic example description"
+    }
+  }
+}

@@ -12,12 +12,16 @@
     "agent-runs/",
     "workspaces/",
     "notification-payloads/",
-    "db.sqlite3"
+    "db.sqlite3",
+    "registry.json",
+    "automation/tasks.local.json"
   ],
   "data_sealed": [],
   "fixture": [
     "db.sqlite3.example",
-    "examples.json"
+    "examples.json",
+    "registry.json.example",
+    "automation/tasks.local.json.example"
   ],
   "_data_home": "SCHEDULE_REMINDER_DATA_DIR or the data directory of SCHEDULE_REMINDER_CONFIG. Resolved through the fleet_guards.runtime companion resolver; destinations inside this source tree are refused. PRIVATE companion DATA is versioned and backed up; PRIVATE publication is enforced by the commit-time .githooks, not at write time.",
   "_run_shape_probes": []

@@ -18,15 +18,24 @@ def main():
     args = parser.parse_args()
     example_root = Path(args.out) if args.out else Path(__file__).resolve().parents[1]
     example_root.mkdir(parents=True, exist_ok=True)
-    for filename, value in {
+    for rel, value in {
         'examples.json': public_example(),
         'db.sqlite3.example': {'format': 'SQLite', 'schema_user_version': 6,
                                'tables': ['items', 'events', 'meta', 'agent_operations',
                                           'notification_receipts', 'work_actions', 'work_action_stops'],
                                'ddl': 'skills/schedule-reminder/scripts/store.py::_DDL',
                                'action_ddl': 'skills/schedule-reminder/scripts/reminder_action_store.py::migrate'},
+        'registry.json.example': {'schema_version': 1, 'guild_id': '000000000000000001',
+                                  'reader': {'bot_token_ref': 'cv://example/bot-token'},
+                                  'big_brother': {'user_id': '000000000000000002'},
+                                  'streams': {'reminders': {'webhook': 'https://example.com/webhooks/reminders'}}},
+        'automation/tasks.local.json.example': {'schemaVersion': 1, 'tasks': {
+            'schedule-reminder/scheduleremindertick': {'enabled': True, 'category': 'category-1',
+                                                       'description': 'Synthetic example description'}}},
     }.items():
-        (example_root/filename).write_text(json.dumps(value, indent=2)+'\n', encoding='utf-8', newline='\n')
+        # --out receives flat basenames; the source tree keeps each schema next to its DATA path.
+        target = example_root/(Path(rel).name if args.out else rel)
+        target.write_text(json.dumps(value, indent=2)+'\n', encoding='utf-8', newline='\n')
 
 
 if __name__ == '__main__':
