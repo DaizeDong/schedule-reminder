@@ -1,0 +1,24 @@
+# Changelog
+
+## [1.0.0] - 2026-12-01
+
+Changes since `72d2429`; earlier history is in git.
+
+### Changed
+- One scheduled task, `ScheduleReminderTick`, declared in `automation/tasks.json`, runs `tick.py` every 5 minutes: the work step, the remind step, then the inbound poll. `--only` runs one step, and the exit code counts the steps that raised.
+- `relay.py` is the only Discord path. With `--idempotency-key` it prints a delivery receipt; attachments, explicit channels and `--mention-user` go through the bot; `relay.py edit` replaces a sent bot message.
+- The bot token resolves through one resolver: `AGENT_CENTER_BOT_TOKEN`, a `cv://` `reader.bot_token_ref`, or an inline `reader.bot_token`; a registry with both fields is a configuration error.
+- `export-text` writes every table, including meta and receipts, and `import-text` rebuilds a missing database, also into the companion's `data/replica/` on a secondary machine.
+- On a secondary machine (`CLAUDE_MACHINE_ROLE=secondary`) reminder writes and relay sends refuse with exit 3; reads stay open.
+- Each agent work order runs in its own Job Object; a stop terminates the job and releases the slot once the job is empty. An order completes on its own verification command or on the executor's summary.
+- Storage resolves only through `SCHEDULE_REMINDER_CONFIG` or `SCHEDULE_REMINDER_DATA_DIR`; an unset companion fails as uninitialized instead of guessing a path, and `AGENT_CENTER_CONFIG` selects only the registry file.
+- `init_config.py` and `verify_config.py` move to `skills/schedule-reminder/scripts/`.
+- The reference is split by load condition into `cli.md`, `relay.md`, `inbound.md`, `work-orders.md`, `notification-receipts.md` and `deployment.md`.
+
+### Removed
+- The daily digest aggregator and the relay digest command.
+- The companion inbox that queued reminder writes from a secondary machine.
+- The independent second-model review of completed work orders.
+- The runtime PRIVATE-visibility proof at write time; publication is checked by the commit-time hooks.
+- The test suite and the synthetic `examples.json`.
+
