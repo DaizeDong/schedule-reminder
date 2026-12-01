@@ -30,8 +30,8 @@ python -m pip install -r requirements.txt -e "$(git config --get fleet.guards)"
 ```
 
 Runtime data lives only in a PRIVATE versioned companion repository named by
-`SCHEDULE_REMINDER_CONFIG`; create it, then run `scripts/init_config.py`, fill `registry.json`, run
-`scripts/verify_config.py` and `reminder.py init`. The registry fields, storage overrides and the
+`SCHEDULE_REMINDER_CONFIG`; create it, then run `skills/schedule-reminder/scripts/init_config.py`, fill `registry.json`, run
+`skills/schedule-reminder/scripts/verify_config.py` and `skills/schedule-reminder/scripts/reminder.py init`. The registry fields, storage overrides and the
 5-minute task declared in [automation/tasks.json](automation/tasks.json) are described in
 [deployment.md](skills/schedule-reminder/reference/deployment.md). This repository ships no task
 installer; a registration tool that reads the manifest installs it.
