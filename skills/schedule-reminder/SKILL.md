@@ -3,75 +3,61 @@ name: schedule-reminder
 description: Persistent store for todos, events, deadlines and progress with pending/doing/done states; fires due reminders via Discord; stable CLI/JSON API other skills call.
 ---
 
-# schedule-reminder, the T0 schedule/memo base
+# schedule-reminder, the Schedule and Memo Base
 
-Downstream skills use the versioned CLI/JSON surface and documented read-only linkage seam.
-Database internals remain private. Design constraints cover concurrency, crash recovery and
-compatibility.
+Downstream skills use the versioned CLI/JSON surface and the documented read-only linkage seam.
+Database internals remain private.
 
-## When to use / when to stop
+## When to Use
 
 - **Use** when the user wants to track a todo / event / deadline / 进度 / 提醒 / 备忘, or when another
-  skill (email-monitor, daily-hotspots, demand-mining, promotion-assistant) needs to **write a
-  reminder** or **read task progress**.
-- **Stop / route elsewhere:** a one-off "send me a Discord message now" with nothing to persist is
-  just the relay, not this. This base is for state that must survive, be queried, and be reminded.
+  skill needs to **write a reminder** or **read task progress**.
+- **Route elsewhere:** a one-off "send me a Discord message now" with nothing to persist is just the
+  relay (`relay.py send`), not this. This base is for state that must survive, be queried, and be
+  reminded.
 
-## How it works (one screen)
+## How It Works
 
 ```
 SQLite (WAL) single file          <- private storage, NEVER touched by downstream
   store.py  (typed functions)     <- in-process, trusted skills MAY import
     reminder.py <verb>            <- versioned CLI contract (JSON always); call via subprocess
     reminder_linked_items.py      <- reviewed read-only Background Task Core linkage
-[Windows task ScheduleReminderTick, PT5M] -> tick.py, three steps in order:
+[task ScheduleReminderTick, every 5 min] -> tick.py, three steps in order:
    work   -> agent_tick   -> reap the dead, launch one work order (also woken on enqueue and release)
    remind -> store.tick   -> reconcile due items -> relay.py -> Discord (out)
    ingest -> ingest_tick  -> poll every readable channel -> commands.py (deterministic)
                              or dispatch (LLM judge) (in)
 ```
 
-The Agent Center bus is **two-way**: `relay.py` pushes out; `ingest.py`/`commands.py`/
-`dispatch.py` pull user messages back in. A message matching a registered command is answered
-deterministically by that handler; everything else uses the installed `llmcall.call` judge policy
-and becomes pool mutations or an idempotent work order. Both halves are single points on purpose: one
-enumeration of which channels are read, one egress for everything sent (`relay.py send --stream`,
-`--channel-id`, or `--dm` for the owner's DM). See `reference/reference.md`.
+The Agent Center bus is two-way and each half is a single point on purpose: `relay.py` is the one
+egress for everything sent, and `ingest.channels()` is the one enumeration of what is read. A message
+matching a registered command is answered by that handler and never reaches a model; everything
+else goes to the installed `llmcall` judge and becomes pool changes or an idempotent work order.
+A work order completes on the executor's own verification command, run by the system, or on its
+summary when it declares no check; no second model reviews the work.
 
-Execution requests become work orders in the same pool and run through the tick's work step. A passing verification command, run by the system, completes the order, and so
-does an executor answer that declares `verify: null` or carries no valid contract; no second model
-reviews the work. See the same reference.
+The OS task is only a heartbeat: `tick` reconciles the local table, so a machine that slept catches
+up **all** missed reminders on the next run (idempotent, at-least-once with dedupe).
 
-The OS task is only a heartbeat; `tick` reconciles the local table, so a slept/off machine catches
-up **all** missed reminders on the next run (idempotent, at-least-once + dedupe).
+## Setup and Health
 
-## Installation and health
+Writes need a PRIVATE versioned companion selected by `SCHEDULE_REMINDER_CONFIG` and an explicitly
+initialized database (`reminder.py init`); until then writes fail and reads return empty or report
+unavailable. There is no in-repo fallback. Initialization, the registry fields, storage overrides and
+the scheduled task are in `reference/deployment.md`.
 
-Initialize a PRIVATE versioned companion and set `SCHEDULE_REMINDER_CONFIG` to its root before writes.
-`SCHEDULE_REMINDER_DATA_DIR` optionally selects DATA inside another PRIVATE repository.
-An explicit `--db` takes precedence over `SCHEDULE_DB_PATH`. Reads do not initialize storage:
-list reads may return empty, work-feed reports unavailable, and creation preflight requires an
-initialized database. Writes fail until the PRIVATE database is explicitly initialized.
+On a secondary machine (`CLAUDE_MACHINE_ROLE=secondary`) every write and every relay send refuses with
+`secondary machine: do this on the primary` and exits 3; tell the user to make the change on the
+primary. Reads stay open.
 
-The one scheduled task runs `scripts/tick.py` every 5 minutes; it is registered through the
-machine's task registration authority, not by this skill. `tick.py --only work|remind|ingest`
-runs one step; the exit code counts the steps that raised.
+## Command Cheat-Sheet
 
-Reminders live on the primary machine only. On a secondary machine (`CLAUDE_MACHINE_ROLE=secondary`) every write refuses with `secondary machine: do this on the primary` and exits 3; tell the user to make the change on the primary. Reads stay open. `import-text` into a missing database under the companion's `data/replica/` (the secondary's read-only copy) is the one allowed write.
-
-`health` keeps its report-success JSON and exit zero: a database `quick_check` plus whether the
-relay registry is present. It starts no process. The companion commits `reminder.py export-text`
-output (one `<table>.jsonl` per table), not the SQLite file; `import-text` rebuilds a missing database.
-Registry fields and initialization (`tools/init_config.py`, `tools/verify_config.py`) are in the README.
-
-## Command cheat-sheet
-
-CLI output is always JSON. Global `--db` and `--actor` options precede the verb; `--json` is not
-supported. Follow the creation preflight and identity rules below before adding real obligations.
+CLI output is always JSON. Global `--db` and `--actor` options precede the verb.
 
 ```bash
 python scripts/reminder.py init
-python scripts/reminder.py add --title "买牛奶" --due-at 2026-06-28T17:00:00Z --priority 1 \
+python scripts/reminder.py add --title "Buy milk" --due-at 2026-06-28T17:00:00Z --priority 1 \
        --source my-skill --idempotency-key my-skill:42 --ext '{"x_my_skill_id":"42"}'
 python scripts/reminder.py get  --id <ID>
 python scripts/reminder.py list --active --source my-skill --limit 50
@@ -82,46 +68,33 @@ python scripts/reminder.py done --id <ID>
 python scripts/reminder.py block --id <ID> --blocker-id <OTHER> --reason "waiting"
 python scripts/reminder.py snooze --id <ID> --until 2026-07-01T09:00:00Z
 python scripts/reminder.py due  --now 2026-06-28T17:00:00Z          # read-only
-python scripts/reminder.py tick --now 2026-06-28T17:00:00Z          # the remind step of tick.py
 python scripts/tick.py                                               # what the 5-minute task runs
 python scripts/relay.py send --dm --text "..."                       # owner DM, the one send path
 python scripts/reminder.py health
 ```
 
-Success -> JSON on stdout with `api_version`, `schema_version`, `ok:true`. Failure -> JSON on stderr
-with `error_code` + exit 1. Inject a clock with `--now`/`SCHEDULE_NOW`; isolate state with
-`--db`/`SCHEDULE_DB_PATH`.
+Success prints JSON on stdout with `api_version`, `schema_version` and `ok:true`; failure prints JSON
+on stderr with `error_code` and exits 1.
 
-## Item fields (essentials)
+## Hard Rules
 
-`id` (immutable UUIDv7) · `kind` (task|event) · `title` · `state`
-(pending/doing/done/blocked/cancelled) · `progress` 0-100 · `priority` 0-9 · `due_at` (RFC3339 UTC) ·
-`tags[]` · `source` · `idempotency_key` · `relations[]` (depends-on/...) · `recurrence` (RRULE,
-`tick` rolls to the next occurrence) · `alarms[]` (per-alarm lead, e.g. `[{"lead":3600}]` /
-`[{"trigger":"-PT15M"}]`) · `ext` (**unknown fields preserved**, namespace `x_<skill>_*`). Full
-table -> `reference/reference.md`.
+1. **Downstream never reads the DB.** Use the CLI or the read-only linkage seam.
+2. **The DB stays on a local disk**, never a synced or network folder (WAL lock plus sync corrupts it).
+3. **State changes go through `transition`/`done`/`block`**, never `update`.
+4. **Run `creation-preflight` before creating** a real obligation, and reuse or distinguish what it
+   returns; the identity and follow-up rules are in `reference/cli.md`.
+5. **Unknown fields are preserved**: put extras in `--ext` as `x_<skill>_*`.
+6. **All time is UTC RFC3339**; an item is due when `now >= due_at - lead`, never `==`.
 
-## Hard rules
+## Reference Files
 
-1. **Downstream never reads the DB**. Use the CLI or the separately documented read-only linkage seam.
-2. **DB stays on local NTFS**, never OneDrive/GDrive/network (WAL lock + sync = corruption).
-3. **State changes go through `transition`/`done`/`block`**, never `update` (state machine guarded).
-4. **Before creating, compare existing obligations, sources and occurrence dates** with
-   `creation-preflight`. Use `ensure` to reuse an equivalent item or explicitly review a similar
-   candidate. Append a follow-up using `--reuse-id`, its `--expected-revision` and `--note` under a
-   new request identity. Reuse that identity and exact payload for retries. Different occurrences
-   need different identities. `add` defaults to updating a keyed item; `--if-exists return` preserves it.
-5. **Unknown fields are MUST-PRESERVE**, put extras in `--ext` as `x_<skill>_*`; the base round-trips
-   them.
-6. **All time is UTC RFC3339**; due trigger is the interval `now >= due_at - lead`, never `==`.
+`SKILL.md` is the only always-loaded file. Load a reference file only when its condition holds:
 
-## Progressive loading
-
-This `SKILL.md` is the only always-loaded file. Load `reference/reference.md` on demand: frozen
-verbs, fields, states, error codes and idempotency; downstream integration examples; the Agent
-Center bus; notification receipts; delivery and work recovery; deployment and storage.
-
-`work-action` consumes an owner-issued offer and revision from `work-feed`. Manual completion
-uses the existing dependency/state guards and requires no executor. Execution and task handoff
-have separate receipts; a Scheduler acknowledgement does not complete the todo. See the contract
-for stdin schemas and manual completion.
+| File | Load When |
+|---|---|
+| `reference/cli.md` | Calling a verb beyond the cheat-sheet, integrating another skill, item fields, error codes, `work-action`, manual completion |
+| `reference/relay.md` | Sending through `relay.py`, adding a stream, provisioning a notification channel (`agent_center_admin.py`) |
+| `reference/inbound.md` | Owner replies, commands or reactions are not acted on as expected; registering a command; calling `dispatch.py` |
+| `reference/work-orders.md` | An `agent` or `stop` action, or inspecting, stopping or recovering a work order |
+| `reference/notification-receipts.md` | A notification tied to a business event must not be sent twice, or a receipt needs reconciling |
+| `reference/deployment.md` | Installing, configuring the companion or registry, changing the task, diagnosing `health` or the tick |

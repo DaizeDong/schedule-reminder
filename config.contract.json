@@ -4,11 +4,11 @@
   "configuration": "settings",
   "rationale": "Native configuration controls selected runtime resources and private state; storage discovery alone cannot establish readiness.",
   "documentation": [
-    "README.md"
+    "skills/schedule-reminder/reference/deployment.md"
   ],
   "settings": {
-    "schema_document": "README.md",
-    "discovery_document": "README.md",
+    "schema_document": "skills/schedule-reminder/reference/deployment.md",
+    "discovery_document": "skills/schedule-reminder/reference/deployment.md",
     "environment": "SCHEDULE_REMINDER_CONFIG",
     "aliases": [
       "AGENT_CENTER_CONFIG"
@@ -23,14 +23,14 @@
       "streams"
     ],
     "initializer": {
-      "path": "tools/init_config.py",
+      "path": "skills/schedule-reminder/scripts/init_config.py",
       "args": [
         "--out",
         "{output}"
       ]
     },
     "doctor": {
-      "path": "tools/verify_config.py",
+      "path": "skills/schedule-reminder/scripts/verify_config.py",
       "args": [
         "--json"
       ]

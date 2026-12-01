@@ -1,7 +1,7 @@
 """Read-only reminder linkage seam, gated by an explicit owner review receipt.
 
 Reads use the owner's admitted connection without database creation or migration.
-See ../reference/linkage-review.md for the private review/apply workflow.
+See ../reference/cli.md (Background Task Core Linkage).
 """
 import hashlib
 import json

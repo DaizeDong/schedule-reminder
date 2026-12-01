@@ -4,7 +4,7 @@
 This is the *private* engine. Trusted, in-process skills MAY import it; everything else MUST go
 through the frozen CLI contract (reminder.py). It owns SQL, transaction boundaries, the state
 machine, write-time invariants, the events audit stream, idempotent upsert, BUSY back-off and the
-due/tick reconciliation. See ../reference/reference.md for the stable surface.
+due/tick reconciliation. See ../reference/cli.md for the stable surface.
 
 Design invariants enforced here (T0 base — these are the promise to downstream skills):
   * every write = BEGIN IMMEDIATE short transaction (never default DEFERRED -> instant SQLITE_BUSY)

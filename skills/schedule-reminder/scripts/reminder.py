@@ -4,7 +4,7 @@
 Downstream skills (email-monitor, daily-hotspots, demand-mining, promotion-assistant)
 call this CLI via subprocess and parse stdout JSON. They must not read the database,
 build SQL, or import internal tables. Background Task Core also has the separate read-only
-reminder_linked_items owner seam. See ../reference/reference.md.
+reminder_linked_items owner seam. See ../reference/cli.md.
 
 Conventions (frozen — additive evolution only; deletes/renames bump api_version):
   * stdout: one JSON object (JSON Lines) on success, with top-level api_version + schema_version.
