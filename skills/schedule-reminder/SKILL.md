@@ -44,8 +44,9 @@ up **all** missed reminders on the next run (idempotent, at-least-once with dedu
 
 Writes need a PRIVATE versioned companion selected by `SCHEDULE_REMINDER_CONFIG` and an explicitly
 initialized database (`reminder.py init`); until then writes fail and reads return empty or report
-unavailable. There is no in-repo fallback. Initialization, the registry fields, storage overrides and
-the scheduled task are in `reference/deployment.md`.
+unavailable. There is no in-repo fallback. Companion selection, first setup, the registry fields and
+the bot token are in `CONFIG.md` at the repository root; storage overrides, the database and the
+scheduled task are in `reference/deployment.md`.
 
 On a secondary machine (`CLAUDE_MACHINE_ROLE=secondary`) every write and every relay send refuses with
 `secondary machine: do this on the primary` and exits 3; tell the user to make the change on the
@@ -86,6 +87,8 @@ on stderr with `error_code` and exits 1.
 5. **Unknown fields are preserved**: put extras in `--ext` as `x_<skill>_*`.
 6. **All time is UTC RFC3339**; an item is due when `now >= due_at - lead`, never `==`.
 
+Why each rule holds, and what it rejects: `PHILOSOPHY.md` at the repository root.
+
 ## Reference Files
 
 `SKILL.md` is the only always-loaded file. Load a reference file only when its condition holds:
@@ -97,4 +100,5 @@ on stderr with `error_code` and exits 1.
 | `reference/inbound.md` | Owner replies, commands or reactions are not acted on as expected; registering a command; calling `dispatch.py` |
 | `reference/work-orders.md` | An `agent` or `stop` action, or inspecting, stopping or recovering a work order |
 | `reference/notification-receipts.md` | A notification tied to a business event must not be sent twice, or a receipt needs reconciling |
-| `reference/deployment.md` | Installing, configuring the companion or registry, changing the task, diagnosing `health` or the tick |
+| `reference/deployment.md` | Installing, changing the task, locating DATA or the database, diagnosing `health` or the tick |
+| `../../CONFIG.md` | Selecting or switching the companion, editing `registry.json`, resolving the bot token |

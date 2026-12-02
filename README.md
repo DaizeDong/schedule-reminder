@@ -31,7 +31,8 @@ python -m pip install -r requirements.txt -e "$(git config --get fleet.guards)"
 
 Runtime data lives only in a PRIVATE versioned companion repository named by
 `SCHEDULE_REMINDER_CONFIG`; create it, then run `skills/schedule-reminder/scripts/init_config.py`, fill `registry.json`, run
-`skills/schedule-reminder/scripts/verify_config.py` and `skills/schedule-reminder/scripts/reminder.py init`. The registry fields, storage overrides and the
+`skills/schedule-reminder/scripts/verify_config.py` and `skills/schedule-reminder/scripts/reminder.py init`. The registry fields, the bot
+token and switching companions are in [CONFIG.md](CONFIG.md). Storage overrides, the database and the
 5-minute task declared in [automation/tasks.json](automation/tasks.json) are described in
 [deployment.md](skills/schedule-reminder/reference/deployment.md). This repository ships no task
 installer; a registration tool that reads the manifest installs it.
@@ -42,6 +43,11 @@ installer; a registration tool that reads the manifest installs it.
 - Recurrence uses rolling expansion of a supported RRULE subset.
 - Keep the database on a local disk, never a synced or network folder.
 - Agent work needs llmcall's process containment and cleanup evidence; without it a run stays unresolved.
+
+## Documentation
+
+- [PHILOSOPHY.md](PHILOSOPHY.md)
+- [CONFIG.md](CONFIG.md)
 
 ## Acknowledgements and Citation
 

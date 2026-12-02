@@ -118,7 +118,7 @@ judgment chain, and a claimed message never reaches a model.
 ## Recovery
 
 The registry selects inbound channels, outbound streams and deterministic command handlers; it lives
-in the PRIVATE companion described in [deployment.md](deployment.md).
+in the PRIVATE companion described in [CONFIG.md](../../../CONFIG.md).
 
 ### Inbound Commands
 

@@ -1,7 +1,7 @@
 # Deployment
 
-Load this file when installing the skill, initializing or moving the PRIVATE companion, changing
-the scheduled task, or diagnosing `health` and the tick.
+Load this file when installing the skill, changing the scheduled task, locating runtime DATA or the
+database, or diagnosing `health` and the tick.
 
 ## Scheduled Task
 
@@ -28,32 +28,13 @@ and running `install-skill` again; this repository ships no installer of its own
 
 ## Private Runtime Storage
 
-Set `SCHEDULE_REMINDER_CONFIG` to an initialized PRIVATE versioned companion root (`scripts/init_config.py
---out <root>`, then `scripts/verify_config.py --json`). Its `data` directory is the default DATA home;
-`SCHEDULE_REMINDER_DATA_DIR` may select another PRIVATE location. `AGENT_CENTER_CONFIG` selects the
-registry **file**. `SCHEDULE_DB_PATH` overrides `<data>/db.sqlite3`, and `reminder.py --db` overrides
-that. A write destination inside the public source tree or Git metadata is refused, and a write below
-an uninitialized companion fails instead of creating it. There is no in-repo fallback. To switch
-between configurations, point `SCHEDULE_REMINDER_CONFIG` at another initialized companion (or pass
-`verify_config.py --config <registry>`) and rerun `verify_config.py`; nothing is copied between them.
-
-## Registry
-
-`registry.json` (UTF-8 without BOM) is a JSON object; unknown fields are preserved. `streams` is the
-one required field.
-
-| Field | Meaning |
-| --- | --- |
-| `streams.<name>.webhook` | HTTPS webhook for that stream, or use `channel_id` with the bot |
-| `streams.<name>.channel_id` | Decimal channel id for bot delivery |
-| `streams.<name>.inbound`, `.listen` | Optional booleans controlling inbound polling |
-| `reader.bot_token_ref` | `cv://<record>/<credential>` reference resolved through credvault (or `reader.bot_token` inline, never both) |
-| `guild_id` | Decimal guild id, required for inbound |
-| `big_brother.user_id` | The owner's user id: the only author whose replies count, and the target of `relay.py send --dm` |
-| `commands` | Deterministic inbound command handlers ([inbound.md](inbound.md)) |
-
-`AGENT_CENTER_BOT_TOKEN` in the environment overrides both token fields. Credential values live only
-in the PRIVATE companion; the doctor never prints them and never opens the vault.
+The companion root, the registry file, first setup and switching are in
+[CONFIG.md](../../../CONFIG.md); read it when installing, editing `registry.json`, resolving the bot
+token or switching companions. The companion's `data` directory is the default DATA home;
+`SCHEDULE_REMINDER_DATA_DIR` may select another PRIVATE location. `SCHEDULE_DB_PATH` overrides
+`<data>/db.sqlite3`, and `reminder.py --db` overrides that. A write destination inside the public
+source tree or Git metadata is refused, and a write below an uninitialized companion fails instead of
+creating it. There is no in-repo fallback.
 
 ## Database
 
@@ -74,6 +55,6 @@ summary of a finished agent run (`request.txt`, `events.jsonl`, each approach's 
 `relay_ok` when the relay registry exists. It starts no process and sends nothing. Task Scheduler's
 last run time and last result are the record of whether the tick ran.
 
-When the registry names the bot token by `reader.bot_token_ref`, the credvault package must be
-importable by the interpreter the task uses (`pythonw.exe -B`). A tick that cannot resolve the
-reference logs `BotTokenUnavailable` with the cause; it reads no other copy of the token.
+A tick that cannot resolve `reader.bot_token_ref` logs `BotTokenUnavailable` with the cause and reads
+no other copy of the token; the interpreter requirement is under Bot Token in
+[CONFIG.md](../../../CONFIG.md).

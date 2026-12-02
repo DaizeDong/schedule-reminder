@@ -4,11 +4,12 @@
   "configuration": "settings",
   "rationale": "Native configuration controls selected runtime resources and private state; storage discovery alone cannot establish readiness.",
   "documentation": [
+    "CONFIG.md",
     "skills/schedule-reminder/reference/deployment.md"
   ],
   "settings": {
-    "schema_document": "skills/schedule-reminder/reference/deployment.md",
-    "discovery_document": "skills/schedule-reminder/reference/deployment.md",
+    "schema_document": "CONFIG.md",
+    "discovery_document": "CONFIG.md",
     "environment": "SCHEDULE_REMINDER_CONFIG",
     "aliases": [
       "AGENT_CENTER_CONFIG"

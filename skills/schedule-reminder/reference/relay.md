@@ -71,7 +71,7 @@ python relay.py health                 # registry sane? (no network, no secrets)
   `{"streams":{"<name>":{"webhook":"...","username":"..."}},
   "reader":{"bot_token_ref":"cv://<record>/<credential>"}, "big_brother":{...}}`. The reader block
   names the canonical Discord bot token the inbound ingest reads. That config dir is version-controlled in a **private**
-  companion repo for backup + portability, secrets live there, never here. See [deployment.md](deployment.md).
+  companion repo for backup + portability, secrets live there, never here. See [CONFIG.md](../../../CONFIG.md).
 - **Bot token**: one resolver (`scripts/bot_credential.py`) serves ingest, the tick, relay, Big
   Brother, the admin CLI, the config doctor and the route check. Order, with no fallback after a
   failure: `AGENT_CENTER_BOT_TOKEN` in the environment (an explicit injection, for a machine without
