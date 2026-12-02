@@ -2,14 +2,19 @@
   "selected": {
     "CONFIG.md": {
       "why": "credential, per-machine registry and companion setup workflow",
-      "watch": ["skills/schedule-reminder/scripts/bot_credential.py", "skills/schedule-reminder/scripts/private_data.py"]
-    }
-  },
-  "pending": {
+      "watch": [
+        "skills/schedule-reminder/scripts/bot_credential.py",
+        "skills/schedule-reminder/scripts/private_data.py"
+      ]
+    },
     "DATA.md": {
       "why": "users initialize, export and restore the companion database",
-      "until": "storage.contract.json declares the companion layout"
+      "watch": [
+        "skills/schedule-reminder/scripts/private_data.py",
+        "skills/schedule-reminder/scripts/store.py"
+      ]
     }
   },
+  "pending": {},
   "declined": {}
 }

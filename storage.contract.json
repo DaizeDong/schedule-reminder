@@ -1,0 +1,502 @@
+{
+  "schema_version": 1,
+  "tool": "schedule-reminder",
+  "artifacts": [
+    {
+      "artifact_id": "companion-readme",
+      "path_pattern": "README.md",
+      "purpose": "Companion setup pointer.",
+      "schema": "CONFIG.md in the source repository.",
+      "producer": "init_config.py or the maintainer.",
+      "consumer_or_final_deliverable": "Operators restoring the companion.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Keep one current pointer to the source setup documents."
+      },
+      "rebuild_or_restore": "Recreate from CONFIG.md."
+    },
+    {
+      "artifact_id": "companion-ignore",
+      "path_pattern": ".gitignore",
+      "purpose": "Keeps the live database, logs, locks and run scratch out of the companion history.",
+      "schema": "Git ignore rules.",
+      "producer": "Companion maintainer.",
+      "consumer_or_final_deliverable": "Git and the nightly companion sync.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the companion holds the live database or agent runs."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "companion-identity",
+      "path_pattern": ".companion",
+      "purpose": "Explicit companion identity when Git configuration cannot establish discovery.",
+      "schema": "One UTF-8 line naming schedule-reminder.",
+      "producer": "Operator initializing the companion.",
+      "consumer_or_final_deliverable": "fleet_guards.runtime companion resolver.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while discovery relies on the marker."
+      },
+      "rebuild_or_restore": "Recreate after checking the destination."
+    },
+    {
+      "artifact_id": "registry",
+      "path_pattern": "registry.json",
+      "purpose": "Streams, inbound reader, bot token reference and command handlers.",
+      "schema": "CONFIG.md Registry Fields; verify_config.py.",
+      "producer": "init_config.py, then the owner.",
+      "consumer_or_final_deliverable": "notify.py, relay.py, ingest.py, dispatch and verify_config.py.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep the current registry; history keeps earlier versions."
+      },
+      "rebuild_or_restore": "Restore with the companion revision, then run verify_config.py."
+    },
+    {
+      "artifact_id": "task-overrides",
+      "path_pattern": "automation/tasks.local.json",
+      "purpose": "Per-machine choices for the tasks declared in automation/tasks.json.",
+      "schema": "background-task-core tasks.local.json format.",
+      "producer": "Owner or the scheduler console.",
+      "consumer_or_final_deliverable": "background-task-core install-skill.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while any declared task is installed on a machine."
+      },
+      "rebuild_or_restore": "Restore with the companion revision and reinstall the tasks."
+    },
+    {
+      "artifact_id": "live-database",
+      "path_pattern": "data/db.sqlite3*",
+      "purpose": "Live SQLite store of items, events, receipts and work actions, with its WAL and shared-memory files.",
+      "schema": "store.py schema; reminder.py init migrates additively.",
+      "producer": "store.py through reminder.py and the tick.",
+      "consumer_or_final_deliverable": "Every CLI verb, tick.py, dispatch and health.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Keep the live database; its durable form is data/export/*.jsonl."
+      },
+      "rebuild_or_restore": "reminder.py import-text --from data/export rebuilds a missing database.",
+      "persistence": "transient",
+      "transient_reason": "A binary WAL database changes on every write and cannot be copied while live; its tables are versioned as data/export/*.jsonl text."
+    },
+    {
+      "artifact_id": "database-export",
+      "path_pattern": "data/export/*.jsonl",
+      "purpose": "Text export of every database table, receipts and counters included, one sorted JSON object per line.",
+      "schema": "reminder.py export-text; one file per table.",
+      "producer": "reminder.py export-text in the nightly companion sync.",
+      "consumer_or_final_deliverable": "reminder.py import-text when restoring.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep the current export; it is the versioned record of the database."
+      },
+      "rebuild_or_restore": "Restore with the companion revision, then run reminder.py import-text."
+    },
+    {
+      "artifact_id": "database-replica",
+      "path_pattern": "data/replica/**",
+      "purpose": "Read-only database copy a secondary machine reads.",
+      "schema": "store.py; same schema as the live database.",
+      "producer": "The secondary machine's rebuild from the export.",
+      "consumer_or_final_deliverable": "Read-only CLI verbs on a secondary machine.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Keep while the machine is secondary; rebuild rather than edit."
+      },
+      "rebuild_or_restore": "Rebuild from data/export with import-text.",
+      "persistence": "transient",
+      "transient_reason": "A local binary copy rebuilt from the versioned export."
+    },
+    {
+      "artifact_id": "notification-payloads",
+      "path_pattern": "data/notification-payloads/*.txt",
+      "purpose": "Prepared payload snapshot a notification receipt names in payload_artifact.",
+      "schema": "skills/schedule-reminder/reference/notification-receipts.md.",
+      "producer": "notification_receipts.py.",
+      "consumer_or_final_deliverable": "Notification receipts and their replay.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the receipt that names it is retained."
+      },
+      "rebuild_or_restore": "Restore with the companion revision; a missing snapshot leaves its receipt without a replayable payload."
+    },
+    {
+      "artifact_id": "action-workspaces",
+      "path_pattern": "data/todo-actions/**",
+      "purpose": "Per-action work directories under SCHEDULE_ACTION_WORKSPACE: evidence, reports and verification files.",
+      "schema": "skills/schedule-reminder/reference/work-orders.md; each action's artifact-manifest.json.",
+      "producer": "Agent actions run by agent_run.py.",
+      "consumer_or_final_deliverable": "The owner reviewing the action and its reminder item.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep the report and evidence while the action's item exists; a finished action's scratch may be retired after review."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "verify-scratch",
+      "path_pattern": "data/verify/**",
+      "purpose": "Working directory for a verify command that has no action workspace.",
+      "schema": "None; command output only.",
+      "producer": "agent_run.py run_verify.",
+      "consumer_or_final_deliverable": "The verify command it runs.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Empty after each verification."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Scratch for one verification; its result is kept in the run's verify output."
+    },
+    {
+      "artifact_id": "cursor-last",
+      "path_pattern": "state/*.last",
+      "purpose": "Last-read message cursor per channel or stream.",
+      "schema": "ingest.py STATE note.",
+      "producer": "ingest.py.",
+      "consumer_or_final_deliverable": "ingest.py on the next poll.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the stream or channel it tracks is configured; it may go after the stream leaves registry.json."
+      },
+      "rebuild_or_restore": "Restore with the companion revision; a missing cursor makes the next ingest start from the channel's recent history."
+    },
+    {
+      "artifact_id": "cursor-inbox",
+      "path_pattern": "state/*.inbox",
+      "purpose": "Pending inbound messages per stream.",
+      "schema": "ingest.py STATE note.",
+      "producer": "ingest.py.",
+      "consumer_or_final_deliverable": "ingest.py and ingest_tick.py.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the stream or channel it tracks is configured; it may go after the stream leaves registry.json."
+      },
+      "rebuild_or_restore": "Restore with the companion revision; a missing cursor makes the next ingest start from the channel's recent history."
+    },
+    {
+      "artifact_id": "reactions-seen",
+      "path_pattern": "state/*.seen",
+      "purpose": "Reactions already handled per stream or channel.",
+      "schema": "ingest.py extra STATE note.",
+      "producer": "ingest.py.",
+      "consumer_or_final_deliverable": "ingest.py reaction polling.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the stream or channel it tracks is configured; it may go after the stream leaves registry.json."
+      },
+      "rebuild_or_restore": "Restore with the companion revision; a missing cursor makes the next ingest start from the channel's recent history."
+    },
+    {
+      "artifact_id": "reaction-baseline",
+      "path_pattern": "state/*.reaction-baseline.json",
+      "purpose": "Reaction baseline per channel.",
+      "schema": "ingest.py reaction baseline.",
+      "producer": "ingest.py.",
+      "consumer_or_final_deliverable": "ingest.py reaction polling.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the stream or channel it tracks is configured; it may go after the stream leaves registry.json."
+      },
+      "rebuild_or_restore": "Restore with the companion revision; a missing cursor makes the next ingest start from the channel's recent history."
+    },
+    {
+      "artifact_id": "owner-dm-channel",
+      "path_pattern": "state/*.channel",
+      "purpose": "Cached direct-message channel id for the owner.",
+      "schema": "ingest.py owner DM channel.",
+      "producer": "ingest.py.",
+      "consumer_or_final_deliverable": "ingest.py and relay.py --dm.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Keep while direct messages are read."
+      },
+      "rebuild_or_restore": "Resolved again from Discord when missing."
+    },
+    {
+      "artifact_id": "daily-marker",
+      "path_pattern": "state/*.daily",
+      "purpose": "Date marker for a once-a-day stream action.",
+      "schema": "ingest.py.",
+      "producer": "ingest.py.",
+      "consumer_or_final_deliverable": "ingest.py.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Keep the current marker."
+      },
+      "rebuild_or_restore": "Recreated on the next run."
+    },
+    {
+      "artifact_id": "inbound-records",
+      "path_pattern": "state/inbound/*.json",
+      "purpose": "Durable inbound records awaiting or holding a command result.",
+      "schema": "skills/schedule-reminder/reference/inbound.md Recovery.",
+      "producer": "inbound.py stage and attempted.",
+      "consumer_or_final_deliverable": "ingest_tick.py and retry-command.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the record is pending or its command result may be retried."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "dispatch-claims",
+      "path_pattern": "state/dispatch/*.json",
+      "purpose": "One claim per dispatched inbound message, so a message runs once.",
+      "schema": "inbound.py dispatch identity.",
+      "producer": "inbound.py.",
+      "consumer_or_final_deliverable": "ingest_tick.py.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the message could be read again from its channel."
+      },
+      "rebuild_or_restore": "Restore with the companion revision; a missing claim allows that message to dispatch again."
+    },
+    {
+      "artifact_id": "state-locks",
+      "path_pattern": "state/**/*.lock",
+      "purpose": "Cross-process locks for state records.",
+      "schema": "private_data.file_lock.",
+      "producer": "private_data.py.",
+      "consumer_or_final_deliverable": "Concurrent ingest and tick processes.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Never versioned; recreated on use."
+      },
+      "rebuild_or_restore": "Recreated on use.",
+      "persistence": "transient",
+      "transient_reason": "An OS coordination file with no content worth versioning."
+    },
+    {
+      "artifact_id": "ingest-log",
+      "path_pattern": "state/ingest_tick.log",
+      "purpose": "Diagnostic log of the inbound tick.",
+      "schema": "Plain text lines.",
+      "producer": "ingest_tick.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing inbound.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Keep the current log only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Diagnostic output; the durable outcome is the inbound record."
+    },
+    {
+      "artifact_id": "run-request",
+      "path_pattern": "agent-runs/*/request.txt",
+      "purpose": "The work order as the runner received it.",
+      "schema": "agent_task.py request file.",
+      "producer": "agent_task.py.",
+      "consumer_or_final_deliverable": "agent_run.py and the owner's review.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the work order's item exists."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "run-events",
+      "path_pattern": "agent-runs/*/events.jsonl",
+      "purpose": "Lifecycle events of one work order run.",
+      "schema": "agent_task.py events.",
+      "producer": "agent_task.py and agent_tick.py.",
+      "consumer_or_final_deliverable": "Dispatch, stall and stop decisions; the owner's review.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the work order's item exists."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "run-log",
+      "path_pattern": "agent-runs/*/run.log",
+      "purpose": "Runner process output.",
+      "schema": "Plain text.",
+      "producer": "agent_tick.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a run.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Process output; the run's events and answers are the versioned record."
+    },
+    {
+      "artifact_id": "approach-last",
+      "path_pattern": "agent-runs/*/a*/last.json",
+      "purpose": "Final state of one approach.",
+      "schema": "agent_run.py approach record.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "agent_run.py rotation and the owner's review.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the work order's item exists."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "round-answer",
+      "path_pattern": "agent-runs/*/a*/r*/answer.txt",
+      "purpose": "Executor answer for one round.",
+      "schema": "agent_run.py round files.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "Verification and the owner's review.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the work order's item exists."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "round-prompt",
+      "path_pattern": "agent-runs/*/a*/r*/prompt.txt",
+      "purpose": "Prompt sent for one round.",
+      "schema": "agent_run.py round files.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a round.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Prompts stay on the machine that ran them; the answer is versioned."
+    },
+    {
+      "artifact_id": "round-actor",
+      "path_pattern": "agent-runs/*/a*/r*/actor.json",
+      "purpose": "Raw executor record for one round.",
+      "schema": "agent_run.py result record.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a round.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Raw executor records stay local; the answer is versioned."
+    },
+    {
+      "artifact_id": "round-verify",
+      "path_pattern": "agent-runs/*/a*/r*/verify.txt",
+      "purpose": "Verify command and output for one round.",
+      "schema": "agent_run.py round files.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a round.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Verify output stays local; the decision is in the run's events."
+    },
+    {
+      "artifact_id": "child-approach-last",
+      "path_pattern": "agent-runs/*/*/a*/last.json",
+      "purpose": "Final state of one approach of a nested run.",
+      "schema": "agent_run.py approach record.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner's review.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the parent work order's item exists."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "child-round-answer",
+      "path_pattern": "agent-runs/*/*/a*/r*/answer.txt",
+      "purpose": "Executor answer for one round of a nested run.",
+      "schema": "agent_run.py round files.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner's review.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the parent work order's item exists."
+      },
+      "rebuild_or_restore": "Restore with the companion revision."
+    },
+    {
+      "artifact_id": "child-round-prompt",
+      "path_pattern": "agent-runs/*/*/a*/r*/prompt.txt",
+      "purpose": "Prompt sent for one round of a nested run.",
+      "schema": "agent_run.py round files.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a round.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Prompts stay local; the answer is versioned."
+    },
+    {
+      "artifact_id": "child-round-actor",
+      "path_pattern": "agent-runs/*/*/a*/r*/actor.json",
+      "purpose": "Raw executor record for one round of a nested run.",
+      "schema": "agent_run.py result record.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a round.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Raw executor records stay local; the answer is versioned."
+    },
+    {
+      "artifact_id": "child-round-verify",
+      "path_pattern": "agent-runs/*/*/a*/r*/verify.txt",
+      "purpose": "Verify command and output for one round of a nested run.",
+      "schema": "agent_run.py round files.",
+      "producer": "agent_run.py.",
+      "consumer_or_final_deliverable": "The owner diagnosing a round.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Verify output stays local; the decision is in the run's events."
+    },
+    {
+      "artifact_id": "runs-lifecycle-lock",
+      "path_pattern": "agent-runs/.lifecycle.lock",
+      "purpose": "Lock serializing work-order lifecycle changes.",
+      "schema": "agent_task.py.",
+      "producer": "agent_task.py.",
+      "consumer_or_final_deliverable": "agent_tick.py and agent_run.py.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Recreated on use."
+      },
+      "rebuild_or_restore": "Recreated on use.",
+      "persistence": "transient",
+      "transient_reason": "An OS coordination file."
+    },
+    {
+      "artifact_id": "run-workspaces",
+      "path_pattern": "agent-runs/workspaces/**",
+      "purpose": "Isolated working directories for agent actions without a configured workspace.",
+      "schema": "agent_task.py workspace path.",
+      "producer": "agent_task.py.",
+      "consumer_or_final_deliverable": "The executor during one run.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Local only; remove after the run is reviewed."
+      },
+      "rebuild_or_restore": "Not restored.",
+      "persistence": "transient",
+      "transient_reason": "Working copies and scratch for one run; results are versioned in the run's answers."
+    }
+  ]
+}

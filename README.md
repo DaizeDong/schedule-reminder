@@ -48,6 +48,7 @@ installer; a registration tool that reads the manifest installs it.
 
 - [PHILOSOPHY.md](PHILOSOPHY.md)
 - [CONFIG.md](CONFIG.md)
+- [DATA.md](DATA.md)
 
 ## Acknowledgements and Citation
 
