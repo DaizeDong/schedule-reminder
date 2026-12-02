@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-12-02
+
+### Changed
+- Companion selection, first setup, the registry fields, the bot token and switching companions move from `reference/deployment.md` to `CONFIG.md`; `SKILL.md` loads it when the companion or `registry.json` is the question.
+- `SKILL.md` links each hard rule's reason in `PHILOSOPHY.md`.
+
 ## [1.0.0] - 2026-12-01
 
 Changes since `72d2429`; earlier history is in git.

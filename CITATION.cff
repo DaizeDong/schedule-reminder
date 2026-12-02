@@ -5,8 +5,8 @@ type: software
 authors:
   - alias: DaizeDong
 abstract: "Persistent store for todos, events, deadlines and progress with pending/doing/done states; fires due reminders via Discord; stable CLI/JSON API other skills call."
-version: "1.0.0"
-date-released: "2026-12-01"
+version: "1.0.1"
+date-released: "2026-12-02"
 license: MIT
 repository-code: "https://github.com/DaizeDong/schedule-reminder"
 url: "https://github.com/DaizeDong/schedule-reminder"
