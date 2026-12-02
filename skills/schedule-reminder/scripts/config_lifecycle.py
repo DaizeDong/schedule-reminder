@@ -1,92 +1,111 @@
-"""Registry initialization and local configuration checks, without runtime side effects."""
+"""The registry through the generated config loader, its cross-field check and the capability doctor.
+
+`load()` returns the effective registry (config.schema.json `registry`, defaults filled) or raises
+skill_config.ConfigProblem with a masked message that names the fix. The registry is the companion's
+registry.json, found through the same discovery as runtime DATA, or the file AGENT_CENTER_CONFIG
+names. `load_or_empty()` is the degrading form for delivery and polling paths. `doctor()` adds the
+per-capability readiness that the schema cannot express. Nothing here sends, opens a database or
+prints a credential.
+"""
 from __future__ import annotations
 
-import json
+import os
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
 import bot_credential
 import private_data
+import skill_config
+
+CAPABILITIES = {"store", "remind", "ingest", "work"}
 
 
-def template():
-    """Blank setup values cannot qualify as configured delivery."""
-    return {"schema_version": 1, "guild_id": "", "reader": {"bot_token": ""}, "streams": {}}
+def check_registry(view):
+    """Cross-field check declared in x-config.checks: a pure (view) -> [message]."""
+    streams = (view.get("registry") or {}).get("streams") or {}
+    if not streams:
+        return ["registry.json /streams: needs at least one destination"]
+    bare = sum(1 for entry in streams.values() if not entry.get("webhook") and not entry.get("channel_id"))
+    return ["registry.json /streams/*: %d stream(s) have neither webhook nor channel_id" % bare] if bare else []
 
 
-def validate(registry, capabilities="store,remind"):
+def registry_file(path=None):
+    """The registry file in use: an explicit path, AGENT_CENTER_CONFIG, else the companion's registry.json."""
+    return Path(path) if path else Path(private_data.registry_path())
+
+
+def load(path=None):
+    """The effective registry as a plain dict; raises skill_config.ConfigProblem."""
+    explicit = path or os.environ.get("AGENT_CENTER_CONFIG")
+    if not explicit:
+        cfg = skill_config.load_config(__file__, config_dir=str(private_data.config_root()))
+        return skill_config.thaw(cfg.get("registry"))
+    skill = skill_config.Skill(__file__)
+    target = Path(explicit)
+    raw = {"registry": skill._parse(target, "registry file %s" % target.name)} if target.is_file() else {}
+    problems = skill.problems(raw, stored=True)
+    view = raw
+    if not problems:
+        view, problems = skill.effective(raw, os.environ, {})
+    if problems:
+        raise skill_config.ConfigError("\n".join(problems))
+    return skill_config.thaw(view["registry"])
+
+
+def load_or_empty(who):
+    """{} when the registry file is absent, or one masked stderr line and {} when it is unusable.
+
+    Delivery and polling paths use this so a broken registry costs the message, not the caller."""
+    if not registry_file().is_file():
+        return {}
+    try:
+        return load()
+    except (skill_config.ConfigProblem, OSError, ValueError) as error:
+        sys.stderr.write("%s: registry unusable (%s): %s\n" % (who, type(error).__name__,
+                                                               str(error).replace("\n", "; ")))
+        return {}
+
+
+def readiness(registry, capabilities="store,remind"):
+    """Problems that depend on the selected capabilities and the token sources; never resolves a token."""
     selected = {item.strip() for item in capabilities.split(",") if item.strip()}
     errors = []
-    if selected - {"store", "remind", "ingest", "work"}:
+    if selected - CAPABILITIES:
         errors.append("unsupported capability selection")
-    if not isinstance(registry, dict):
-        return ["registry must be an object"]
-    if type(registry.get("schema_version", 1)) is not int or registry.get("schema_version", 1) != 1:
-        errors.append("schema_version must be 1 when present")
-    reader = registry.get("reader", {})
-    if not isinstance(reader, dict):
-        errors.append("reader must be an object")
-        reader = {}
     errors.extend(bot_credential.config_errors(registry))
     token_ready = bot_credential.configured(registry)
-    streams = registry.get("streams")
-    if not isinstance(streams, dict) or not streams:
-        errors.append("streams must contain at least one configured destination")
-        streams = {}
-    for name, entry in streams.items():
-        if not isinstance(name, str) or not name.strip() or not isinstance(entry, dict):
-            errors.append("each stream needs a nonempty name and object value")
-            continue
-        webhook = entry.get("webhook", "")
-        parsed = urlparse(webhook) if isinstance(webhook, str) else None
-        webhook_ready = bool(parsed and parsed.scheme == "https" and parsed.netloc and parsed.path)
-        channel = entry.get("channel_id")
-        channel_ready = isinstance(channel, str) and channel.isdecimal()
-        if not webhook_ready and not (channel_ready and token_ready):
-            errors.append("stream destination requires an HTTPS webhook or channel_id and "
-                          "reader.bot_token_ref (or reader.bot_token)")
-        for flag in ("listen", "inbound"):
-            if flag in entry and type(entry[flag]) is not bool:
-                errors.append("stream " + flag + " must be boolean")
+    for entry in (registry.get("streams") or {}).values():
+        webhook = urlparse(entry.get("webhook") or "")
+        if not (webhook.scheme == "https" and webhook.netloc and webhook.path) and not (
+                entry.get("channel_id") and token_ready):
+            errors.append("a channel-only stream needs the bot_token secret (AGENT_CENTER_BOT_TOKEN, "
+                          "reader.bot_token_ref or secrets/secrets.env)")
+            break
     if selected & {"ingest", "work"}:
-        guild = registry.get("guild_id")
-        if not isinstance(guild, str) or not guild.isdecimal():
+        if not registry.get("guild_id"):
             errors.append("guild_id is required for ingest/work")
         if not token_ready:
-            errors.append("reader.bot_token_ref (or reader.bot_token) is required for ingest/work")
-        owner = registry.get("big_brother", {})
-        owner_id = owner.get("user_id") if isinstance(owner, dict) else None
-        if not isinstance(owner_id, str) or not owner_id.isdecimal():
+            errors.append("the bot_token secret is required for ingest/work")
+        if not (registry.get("big_brother") or {}).get("user_id"):
             errors.append("big_brother.user_id is required for ingest/work")
     return errors
 
 
-def initialize(root):
-    root = private_data.assert_writable_path(root)
-    path = root / "registry.json"
-    private_data.check_destination(path)
-    if path.exists():
-        # Existing configuration, credentials and unknown fields remain untouched.
-        return path, False
-    with path.open("x", encoding="utf-8", newline="\n") as stream:
-        json.dump(template(), stream, indent=2)
-        stream.write("\n")
-    return path, True
-
-
 def doctor(path=None, capabilities="store,remind"):
-    path = Path(path) if path else private_data.registry_path()
     errors = []
+    target = registry_file(path)
     try:
-        private_data.check_destination(path)
+        private_data.check_destination(target)
     except (OSError, ValueError, RuntimeError) as error:
         errors.append("storage: " + str(error))
     try:
-        registry = json.loads(path.read_text(encoding="utf-8"))
-        errors.extend(validate(registry, capabilities))
-    except (OSError, ValueError):
-        errors.append("registry.json is missing or invalid JSON")
-    return {"ready": not errors, "resolved_root": str(path.absolute().parent),
-            "registry": str(path.absolute()), "scope": "configuration-only",
+        errors.extend(readiness(load(path), capabilities))
+    except skill_config.ConfigProblem as error:
+        errors.extend(str(error).splitlines())
+    except (OSError, ValueError) as error:
+        errors.append("registry: %s" % type(error).__name__)
+    return {"ready": not errors, "resolved_root": str(target.absolute().parent),
+            "registry": str(target.absolute()), "scope": "configuration-only",
             "runtime_ready": None, "external_delivery_verified": False,
             "problems": errors}

@@ -28,8 +28,8 @@ and running `install-skill` again; this repository ships no installer of its own
 
 ## Private Runtime Storage
 
-The companion root, the registry file, first setup and switching are in
-[CONFIG.md](../../../CONFIG.md); read it when installing, editing `registry.json`, resolving the bot
+The companion root, the registry fields, first setup, upgrades and switching are in
+[CONFIG.md](../../../CONFIG.md); read it when installing, changing the registry, resolving the bot
 token or switching companions. The companion's `data` directory is the default DATA home;
 `SCHEDULE_REMINDER_DATA_DIR` may select another PRIVATE location. `SCHEDULE_DB_PATH` overrides
 `<data>/db.sqlite3`, and `reminder.py --db` overrides that. A write destination inside the public

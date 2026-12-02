@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skill-config:schedule-reminder",
+  "title": "Schedule-Reminder Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry"],
+  "properties": {
+    "registry": {"$ref": "#/$defs/registry"}
+  },
+  "x-config": {
+    "schema_version": 1,
+    "skill": "schedule-reminder",
+    "discovery": {"env": "SCHEDULE_REMINDER_CONFIG", "sibling": "schedule-reminder-config"},
+    "documents": {"registry": {"artifact": "registry"}},
+    "secrets": {
+      "bot_token": {
+        "sources": ["env:AGENT_CENTER_BOT_TOKEN", "artifact:config-secrets#AGENT_CENTER_BOT_TOKEN"],
+        "description": "Discord bot token for channel delivery, inbound polling and owner DMs. The environment wins; registry /reader/bot_token_ref is consulted before the secrets file, and naming both the reference and the file is an error"
+      }
+    },
+    "env": {
+      "AGENT_CENTER_CONFIG": {"type": "string", "description": "Absolute path of a registry file to read instead of the companion's registry.json; it is validated against the same schema. agent_center_admin.py sets it for its own probe."},
+      "AGENT_CENTER_RELAY_DRYRUN": {"type": "string", "description": "Any nonempty value makes relay.py and the notification layer print what they would send instead of calling Discord."},
+      "AGENT_CENTER_RUNS": {"type": "string", "description": "Directory for agent run records; default agent-runs/ in the companion."},
+      "AGENT_EXEC_WORKSPACE": {"type": "string", "description": "Working directory for agent work orders that name none; default the home directory."},
+      "AGENT_EXEC_ACT_TIMEOUT": {"type": "integer", "description": "Seconds one agent act round may run; default 1800."},
+      "AGENT_EXEC_VERIFY_TIMEOUT": {"type": "integer", "description": "Seconds one verify round may run; default 600."},
+      "AGENT_EXEC_STALL_ROUNDS": {"type": "integer", "description": "Rounds without progress before an approach is abandoned; default 3."},
+      "AGENT_EXEC_CANCEL_POLL_SECONDS": {"type": "number", "description": "Seconds between cancellation checks during an agent run; default 30."},
+      "CLAUDE_MACHINE_ROLE": {"type": "string", "description": "secondary refuses scheduled-task and reminder writes on this machine; unset means primary. Also read from the user environment in the Windows registry."},
+      "CLAUDE_MACHINE_ID": {"type": "string", "description": "This machine's fixed id for per-machine paths; unset raises where one is needed."},
+      "SCHEDULE_REMINDER_DATA_DIR": {"type": "string", "description": "Directory for runtime DATA instead of data/ in the companion; it never selects the configuration."},
+      "SCHEDULE_DB_PATH": {"type": "string", "description": "Database file instead of data/db.sqlite3 in the companion."},
+      "SCHEDULE_ACTION_WORKSPACE": {"type": "string", "description": "Workspace of the todo action being recorded; set by the action runner for its child commands."},
+      "SCHEDULE_NOW": {"type": "string", "description": "RFC 3339 instant used as the current time, for rehearsals and dry runs."},
+      "SCHEDULE_LAPSE_GRACE_DAYS": {"type": "integer", "description": "Days past due before the lapsed sweep closes an item; default 7."},
+      "SCHEDULE_RELAY_CMD": {"type": "string", "description": "Command line that replaces in-process delivery for reminders; unset delivers through relay.py in process."},
+      "SCHEDULE_RELAY_STREAM": {"type": "string", "description": "Registry stream reminders go to; default reminders."},
+      "SCHEDULE_NOTIFICATION_LANGUAGE_POLICY": {"type": "string", "description": "Absolute path of the notification language rule module; without it and SCHEDULE_ROUTE_SCRIPTS_DIR, receipt-checked notifications refuse."},
+      "SCHEDULE_ROUTE_SCRIPTS_DIR": {"type": "string", "description": "Directory holding notification_language.py, used when SCHEDULE_NOTIFICATION_LANGUAGE_POLICY is unset."},
+      "SCHEDULE_RUN_ID": {"type": "string", "description": "Run id recorded on notification receipts when TASK_RUN_ID is unset."},
+      "TASK_RUN_ID": {"type": "string", "description": "Run id of the calling scheduled task, recorded on notification receipts."}
+    },
+    "checks": ["skills/schedule-reminder/scripts/config_lifecycle.py:check_registry"],
+    "commands": {"cli": "skills/schedule-reminder/scripts/config_cli.py"}
+  },
+  "$defs": {
+    "registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["streams"],
+      "description": "Where messages go, which channels are read, who the owner is and how the bot token is found.",
+      "properties": {
+        "streams": {
+          "type": "object", "x-scope": "per-user",
+          "additionalProperties": {"$ref": "#/$defs/stream"},
+          "examples": [{"reminders": {"webhook": "https://example.com/webhooks/reminders"}}],
+          "description": "Named destinations, at least one; skills address them by name through relay.py --stream.",
+          "x-doc": "Each entry delivers by webhook, or by the bot into channel_id when it has no webhook. Entries are not filled with defaults; the readers apply the defaults listed under /streams/* themselves."
+        },
+        "guild_id": {
+          "type": "string", "pattern": "^[0-9]*$", "default": "", "x-scope": "per-user",
+          "examples": ["100000000000000001"],
+          "description": "Discord server whose unregistered text channels inbound discovery may read; empty means none. Required by the ingest and work capabilities."
+        },
+        "big_brother": {
+          "type": "object", "x-optional": true, "additionalProperties": false, "required": ["user_id"],
+          "description": "The owner on Discord; off while absent, which leaves inbound replies, agent work and relay.py send --dm unavailable.",
+          "properties": {
+            "user_id": {
+              "type": "string", "pattern": "^[0-9]+$", "x-scope": "per-user", "examples": ["100000000000000002"],
+              "description": "The only author whose replies count, and the recipient of direct messages."
+            }
+          }
+        },
+        "reader": {
+          "type": "object", "x-optional": true, "additionalProperties": false, "required": ["bot_token_ref"],
+          "description": "A credential-vault reference for the bot token; off while absent, when the bot_token secret comes from the environment or the secrets file.",
+          "properties": {
+            "bot_token_ref": {
+              "type": "string", "pattern": "^cv://[^/\\s]+/[^/\\s]+$", "x-scope": "per-user",
+              "examples": ["cv://example-record/bot-token"],
+              "description": "A cv://<record>/<credential> name resolved through the credvault Python library at the moment of use; it names the token and never holds it.",
+              "x-doc": "The interpreter that runs the scheduled task must be able to import credvault. A reference that cannot be resolved is reported with its cause and never falls back to another source."
+            }
+          }
+        },
+        "commands": {
+          "type": "object", "default": {}, "x-scope": "per-machine",
+          "additionalProperties": {"$ref": "#/$defs/command"},
+          "description": "Deterministic inbound command handlers by name, run in registry order before any agent sees the message; empty means none.",
+          "x-doc": "See skills/schedule-reminder/reference/inbound.md. Entries are not filled with defaults; the reader applies the /commands/* defaults itself."
+        }
+      }
+    },
+    "stream": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One named destination.",
+      "properties": {
+        "webhook": {
+          "type": "string", "pattern": "^(https://\\S+)?$", "default": "", "x-scope": "per-user",
+          "examples": ["https://example.com/webhooks/reminders"],
+          "description": "HTTPS webhook for the stream; empty sends through the bot into channel_id instead.",
+          "x-doc": "The URL carries its own credential: it lives only in the private companion, and relay.py list never prints it."
+        },
+        "channel_id": {
+          "type": "string", "pattern": "^[0-9]*$", "default": "", "x-scope": "per-user", "examples": ["100000000000000003"],
+          "description": "Channel the bot posts to and reads replies from; empty when the stream is webhook-only. Bot delivery needs the bot_token secret."
+        },
+        "username": {
+          "type": "string", "default": "", "x-scope": "per-user", "examples": ["Reminders"],
+          "description": "Display name of messages on this stream; empty uses the stream name."
+        },
+        "inbound": {
+          "type": "boolean", "default": true, "x-scope": "per-user",
+          "description": "Whether replies in channel_id are polled as owner input."
+        },
+        "listen": {
+          "type": "boolean", "default": true, "x-scope": "per-user",
+          "description": "Whether inbound command handlers may run in channel_id."
+        },
+        "desc": {
+          "type": "string", "default": "", "x-scope": "shared", "examples": ["Due reminders"],
+          "description": "What the stream carries; shown by relay.py list."
+        },
+        "skill": {
+          "type": "string", "default": "", "x-scope": "shared", "examples": ["example-skill"],
+          "description": "The skill that posts to this stream; shown by relay.py list and written by agent_center_admin.py ensure."
+        },
+        "owned_by": {
+          "type": "string", "default": "", "x-scope": "shared", "examples": ["tools/example_moderator.py"],
+          "description": "The non-skill program that owns the stream, when there is no skill; shown by relay.py list."
+        },
+        "category_id": {
+          "type": "string", "pattern": "^[0-9]*$", "default": "", "x-scope": "per-user", "examples": ["100000000000000004"],
+          "description": "Discord category holding channel_id; written by agent_center_admin.py ensure."
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trigger", "exec"],
+      "description": "One inbound command handler.",
+      "properties": {
+        "trigger": {
+          "type": "string", "minLength": 1, "x-scope": "shared", "examples": ["^post (?P<topic>.+)$"],
+          "description": "Case-insensitive regular expression matched against an owner message; the first matching handler runs."
+        },
+        "exec": {
+          "type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "x-scope": "per-machine",
+          "examples": [["python", "/srv/acmecorp/post.py", "{topic}"]],
+          "description": "Argv of the handler; environment variables and ~ are expanded, and a bare python runs as the current interpreter."
+        },
+        "timeout": {
+          "type": "integer", "minimum": 1, "default": 300, "x-scope": "shared",
+          "description": "Seconds before the handler is stopped."
+        },
+        "desc": {
+          "type": "string", "default": "", "x-scope": "shared", "examples": ["Post a backdrop"],
+          "description": "What the handler does; shown in the command list."
+        }
+      }
+    }
+  }
+}

@@ -44,8 +44,8 @@ up **all** missed reminders on the next run (idempotent, at-least-once with dedu
 
 Writes need a PRIVATE versioned companion selected by `SCHEDULE_REMINDER_CONFIG` and an explicitly
 initialized database (`reminder.py init`); until then writes fail and reads return empty or report
-unavailable. There is no in-repo fallback. Companion selection, first setup, the registry fields and
-the bot token are in `CONFIG.md` at the repository root; storage overrides, the database and the
+unavailable. There is no in-repo fallback. Companion selection, first setup, every registry field
+(generated from `config.schema.json`) and the bot token are in `CONFIG.md` at the repository root; storage overrides, the database and the
 scheduled task are in `reference/deployment.md`.
 
 On a secondary machine (`CLAUDE_MACHINE_ROLE=secondary`) every write and every relay send refuses with
@@ -101,4 +101,4 @@ Why each rule holds, and what it rejects: `PHILOSOPHY.md` at the repository root
 | `reference/work-orders.md` | An `agent` or `stop` action, or inspecting, stopping or recovering a work order |
 | `reference/notification-receipts.md` | A notification tied to a business event must not be sent twice, or a receipt needs reconciling |
 | `reference/deployment.md` | Installing, changing the task, locating DATA or the database, diagnosing `health` or the tick |
-| `../../CONFIG.md` | Selecting or switching the companion, editing `registry.json`, resolving the bot token |
+| `../../CONFIG.md` | First setup, changing a registry field with `scripts/config_cli.py`, upgrading the companion after a release, resolving the bot token |

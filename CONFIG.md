@@ -1,68 +1,178 @@
 # Configuration
 
-schedule-reminder reads one settings file, `registry.json`, from a PRIVATE versioned companion
-repository. The registry names where reminders go, which channels are read and how the bot token is
-found. The task database is separate and is described under Private Runtime Storage in
+schedule-reminder reads one owner-written document, the registry, from a PRIVATE versioned
+companion repository. The registry names where messages go, which channels are read, who the owner
+is and how the bot token is found. Its shape is [config.schema.json](config.schema.json); every
+table below is generated from that schema, the storage contract and the migrations, and the prose
+around them covers workflows. Runtime DATA (the database, cursors, run records) lives in the same
+companion and is described in [DATA.md](DATA.md) and
 [deployment.md](skills/schedule-reminder/reference/deployment.md).
 
 ## Selecting the Companion
 
 `SCHEDULE_REMINDER_CONFIG` names the companion root; a value that names a missing directory fails.
-Without it, the resolver uses an initialized `schedule-reminder-config` directory beside the source
-checkout. With neither, every command that needs the companion fails as uninitialized instead of
-guessing a path. `AGENT_CENTER_CONFIG` selects only the registry **file** and never the companion root, so
-registry readers can use a file elsewhere while state stays in the selected companion. Keep the two
-consistent unless the split is deliberate.
+Without it, the runtime uses an initialized `schedule-reminder-config` directory beside the source
+checkout, proven by its origin or a `.companion` marker. With neither, every command that needs the
+companion fails as uninitialized instead of guessing a path. `SCHEDULE_REMINDER_DATA_DIR` moves only
+runtime DATA and never selects the registry. `AGENT_CENTER_CONFIG` names a single registry file to
+read instead of the companion's `registry.json`; it is validated against the same schema but carries
+no stamp, so keep it for probes and rehearsals.
 
-## First Setup
+## Starting a New Companion
 
-Create the PRIVATE companion repository first, then, from the source root:
+Create an empty PRIVATE repository and clone it, then, from the source root:
 
 ```bash
-export SCHEDULE_REMINDER_CONFIG=<private-companion>
-python skills/schedule-reminder/scripts/init_config.py --out "$SCHEDULE_REMINDER_CONFIG"
-# Fill registry.json with the destinations this installation uses.
-python skills/schedule-reminder/scripts/verify_config.py --json
+export SCHEDULE_REMINDER_CONFIG=<private-clone>
+python skills/schedule-reminder/scripts/config_cli.py init --config-dir "$SCHEDULE_REMINDER_CONFIG"
+python skills/schedule-reminder/scripts/config_cli.py set registry /streams '{"reminders": {"webhook": "<https-webhook>"}}'
+python skills/schedule-reminder/scripts/config_cli.py doctor
+python skills/schedule-reminder/scripts/verify_config.py --capabilities store,remind
 python skills/schedule-reminder/scripts/reminder.py init
 ```
 
-`init_config.py` writes a blank `registry.json` and never overwrites an existing one, so rerunning it
-keeps credentials and unknown fields. A destination inside the public source tree is refused.
+`init` writes the `.companion` marker, the `.skill-config.json` stamp, `.gitignore`, `data/` and,
+because a secret is declared, `secrets/README.md`; it never writes an example value. `set` and
+`unset` change one value in the raw registry, validate it against the stored schema (the schema
+without its required lists) and write it atomically, so filled defaults never reach the file. To
+add a stream with its own Discord channel and category, `agent_center_admin.py ensure` writes that
+one entry ([relay.md](skills/schedule-reminder/reference/relay.md)).
 
-`verify_config.py` checks field shapes locally for the selected capabilities (`--capabilities`,
-default `store,remind`; add `ingest,work` for inbound and agent work). It never opens the vault, never
-calls Discord and never prints credential values, so a passing check does not prove that delivery
-works. `--config <file>` checks an explicit registry file.
-
-## Registry Fields
-
-The registry is a JSON object saved as UTF-8 without a byte-order mark; unknown fields are preserved.
-`schema_version` may be absent; if present it must be `1`.
-
-| Field | Meaning |
-| --- | --- |
-| `streams` | Required, nonempty: one entry per named destination |
-| `streams.<name>.webhook` | HTTPS webhook for that stream, or use `channel_id` with the bot |
-| `streams.<name>.channel_id` | Decimal channel id for bot delivery; needs a bot token |
-| `streams.<name>.inbound`, `.listen` | Optional booleans controlling inbound polling |
-| `reader.bot_token_ref` | `cv://<record>/<credential>` reference resolved through the credvault Python library at use |
-| `reader.bot_token` | Inline token for an install without a credential vault; never together with `bot_token_ref` |
-| `guild_id` | Decimal guild id, required for `ingest` and `work` |
-| `big_brother.user_id` | The owner's user id, required for `ingest` and `work`: the only author whose replies count, and the target of `relay.py send --dm` |
-| `commands` | Deterministic inbound command handlers ([inbound.md](skills/schedule-reminder/reference/inbound.md)) |
+`config_cli.py doctor` reports the stamp, the stored and effective validity under the current
+environment, and which source provides each secret, without printing a value. `verify_config.py`
+adds the per-capability readiness the schema cannot express: `--capabilities` defaults to
+`store,remind`; add `ingest,work` for inbound polling and agent work, which also need `guild_id`,
+`big_brother /user_id` and the bot token. Neither opens the vault or calls Discord, so a passing
+check does not prove that delivery works; `relay.py health` and one real send do.
 
 ## Bot Token
 
-`AGENT_CENTER_BOT_TOKEN` in the process environment overrides both registry fields; it is the way to
-inject a token on a machine without a vault key. Setting both `bot_token_ref` and `bot_token` is a
-configuration error. A reference that cannot be resolved is reported with its cause
-(`BotTokenUnavailable`) and never falls back to an inline copy. When the registry uses
-`bot_token_ref`, the credvault package must be importable by the interpreter the scheduled task runs
-(`pythonw.exe -B`). Credential values live only in the PRIVATE companion.
+The `bot_token` secret resolves in this order, with no fallback after a failure:
+`AGENT_CENTER_BOT_TOKEN` in the process environment; else `reader /bot_token_ref`, a
+`cv://<record>/<credential>` reference resolved through the credvault Python library at the moment
+of use; else an `AGENT_CENTER_BOT_TOKEN=<value>` line in the companion's `secrets/secrets.env`, which
+the companion's `.gitignore` keeps out of history unless the private repository tracks it on purpose.
+Naming both the reference and the file is a configuration error. A reference that cannot be
+resolved is reported with its cause (`BotTokenUnavailable`). When the registry uses a reference, the
+interpreter the scheduled task runs (`pythonw.exe -B`) must be able to import credvault. The
+registry holds no inline token, and no command prints the value.
 
-## Switching Configurations
+## Upgrading After a Release
 
-To switch, point `SCHEDULE_REMINDER_CONFIG` at another initialized companion (and `AGENT_CENTER_CONFIG`
-at its registry, if you set it), then rerun `verify_config.py`. Nothing is copied between companions.
-Stop the scheduled task before moving a live database, and never copy an old database over newer
-work.
+A release that changes the schema ships a migration. From the source root, with the scheduled task
+paused:
+
+```bash
+python skills/schedule-reminder/scripts/config_cli.py migrate                 # the plan, no writes
+python skills/schedule-reminder/scripts/config_cli.py migrate --apply --previous-release <installed version>
+git -C "$SCHEDULE_REMINDER_CONFIG" diff --cached                             # review, then commit there
+```
+
+The plan prints file operations and masked pointers, never values. `--apply` needs `registry.json`
+tracked and clean in the companion, writes in place, stages with git and prints the commit message
+and the undo command; it never commits. Until the companion carries the current stamp, the runtime
+treats the registry as unusable: relay and ingest write one stderr line and send nothing, so migrate
+before resuming the task.
+
+## Switching Companions
+
+Point `SCHEDULE_REMINDER_CONFIG` at another initialized companion, then rerun `config_cli.py doctor`
+and `verify_config.py`. Nothing is copied between companions. Stop the scheduled task before moving a
+live database, and never copy an old database over newer work.
+
+## First Setup
+
+<!-- generated:config-setup -->
+Discovery: `--config-dir`, then `SCHEDULE_REMINDER_CONFIG`, then `SCHEDULE_REMINDER_DATA_DIR` when it ends in `data`, then a proven sibling `schedule-reminder-config`.
+
+```bash
+python skills/schedule-reminder/scripts/config_cli.py init --config-dir <private-clone>
+python skills/schedule-reminder/scripts/config_cli.py set registry /streams <value>
+python skills/schedule-reminder/scripts/config_cli.py doctor
+```
+
+Optional groups:
+
+- `registry /big_brother` is off while absent; turn it on with `set registry /big_brother/user_id <value>`.
+- `registry /reader` is off while absent; turn it on with `set registry /reader/bot_token_ref <value>`.
+<!-- /generated:config-setup -->
+
+## Documents
+
+<!-- generated:config-documents -->
+| Document | Path | Shape | Activity |
+|---|---|---|---|
+| `registry` | `registry.json` | single | always active |
+<!-- /generated:config-documents -->
+
+## Fields
+
+<!-- generated:config-fields -->
+### `registry`
+
+| Pointer | Type | Default | Scope | Override | Description |
+|---|---|---|---|---|---|
+| `/streams` | object | required | per-user |  | Named destinations, at least one; skills address them by name through relay.py --stream. |
+| `/guild_id` | string | `""` | per-user |  | Discord server whose unregistered text channels inbound discovery may read; empty means none. Required by the ingest and work capabilities. |
+| `/big_brother` | group | off while absent | | | The owner on Discord; off while absent, which leaves inbound replies, agent work and relay.py send --dm unavailable. |
+| `/big_brother/user_id` | string | required | per-user |  | The only author whose replies count, and the recipient of direct messages. |
+| `/reader` | group | off while absent | | | A credential-vault reference for the bot token; off while absent, when the bot_token secret comes from the environment or the secrets file. |
+| `/reader/bot_token_ref` | string | required | per-user |  | A cv://<record>/<credential> name resolved through the credvault Python library at the moment of use; it names the token and never holds it. |
+| `/commands` | object | `{}` | per-machine |  | Deterministic inbound command handlers by name, run in registry order before any agent sees the message; empty means none. |
+
+- `/streams`: Each entry delivers by webhook, or by the bot into channel_id when it has no webhook. Entries are not filled with defaults; the readers apply the defaults listed under /streams/* themselves. Synthetic example: `{"reminders": {"webhook": "https://example.com/webhooks/reminders"}}`.
+- `/guild_id`: Synthetic example: `"100000000000000001"`.
+- `/big_brother/user_id`: Synthetic example: `"100000000000000002"`.
+- `/reader/bot_token_ref`: The interpreter that runs the scheduled task must be able to import credvault. A reference that cannot be resolved is reported with its cause and never falls back to another source. Synthetic example: `"cv://example-record/bot-token"`.
+- `/commands`: See skills/schedule-reminder/reference/inbound.md. Entries are not filled with defaults; the reader applies the /commands/* defaults itself.
+<!-- /generated:config-fields -->
+
+## Assets
+
+<!-- generated:config-assets -->
+No assets are declared.
+<!-- /generated:config-assets -->
+
+## Secrets
+
+<!-- generated:config-secrets -->
+Resolved only inside a run, first present source first; never printed.
+
+| Secret | Sources in Order | Description |
+|---|---|---|
+| `bot_token` | `env:AGENT_CENTER_BOT_TOKEN`, `artifact:config-secrets#AGENT_CENTER_BOT_TOKEN` | Discord bot token for channel delivery, inbound polling and owner DMs. The environment wins; registry /reader/bot_token_ref is consulted before the secrets file, and naming both the reference and the file is an error |
+<!-- /generated:config-secrets -->
+
+## Environment
+
+<!-- generated:config-env -->
+| Variable | Type | Description |
+|---|---|---|
+| `AGENT_CENTER_CONFIG` | string | Absolute path of a registry file to read instead of the companion's registry.json; it is validated against the same schema. agent_center_admin.py sets it for its own probe. |
+| `AGENT_CENTER_RELAY_DRYRUN` | string | Any nonempty value makes relay.py and the notification layer print what they would send instead of calling Discord. |
+| `AGENT_CENTER_RUNS` | string | Directory for agent run records; default agent-runs/ in the companion. |
+| `AGENT_EXEC_WORKSPACE` | string | Working directory for agent work orders that name none; default the home directory. |
+| `AGENT_EXEC_ACT_TIMEOUT` | integer | Seconds one agent act round may run; default 1800. |
+| `AGENT_EXEC_VERIFY_TIMEOUT` | integer | Seconds one verify round may run; default 600. |
+| `AGENT_EXEC_STALL_ROUNDS` | integer | Rounds without progress before an approach is abandoned; default 3. |
+| `AGENT_EXEC_CANCEL_POLL_SECONDS` | number | Seconds between cancellation checks during an agent run; default 30. |
+| `CLAUDE_MACHINE_ROLE` | string | secondary refuses scheduled-task and reminder writes on this machine; unset means primary. Also read from the user environment in the Windows registry. |
+| `CLAUDE_MACHINE_ID` | string | This machine's fixed id for per-machine paths; unset raises where one is needed. |
+| `SCHEDULE_REMINDER_DATA_DIR` | string | Directory for runtime DATA instead of data/ in the companion; it never selects the configuration. |
+| `SCHEDULE_DB_PATH` | string | Database file instead of data/db.sqlite3 in the companion. |
+| `SCHEDULE_ACTION_WORKSPACE` | string | Workspace of the todo action being recorded; set by the action runner for its child commands. |
+| `SCHEDULE_NOW` | string | RFC 3339 instant used as the current time, for rehearsals and dry runs. |
+| `SCHEDULE_LAPSE_GRACE_DAYS` | integer | Days past due before the lapsed sweep closes an item; default 7. |
+| `SCHEDULE_RELAY_CMD` | string | Command line that replaces in-process delivery for reminders; unset delivers through relay.py in process. |
+| `SCHEDULE_RELAY_STREAM` | string | Registry stream reminders go to; default reminders. |
+| `SCHEDULE_NOTIFICATION_LANGUAGE_POLICY` | string | Absolute path of the notification language rule module; without it and SCHEDULE_ROUTE_SCRIPTS_DIR, receipt-checked notifications refuse. |
+| `SCHEDULE_ROUTE_SCRIPTS_DIR` | string | Directory holding notification_language.py, used when SCHEDULE_NOTIFICATION_LANGUAGE_POLICY is unset. |
+| `SCHEDULE_RUN_ID` | string | Run id recorded on notification receipts when TASK_RUN_ID is unset. |
+| `TASK_RUN_ID` | string | Run id of the calling scheduled task, recorded on notification receipts. |
+<!-- /generated:config-env -->
+
+## Versions
+
+<!-- generated:config-versions -->
+- Schema 1 (transform): Adopt config.schema.json; registry.json keeps its path and every key the readers use, while its version marker and comment keys are dropped and the stamp records the schema.
+<!-- /generated:config-versions -->

@@ -17,13 +17,13 @@ ONE ANSWER TO "WHICH CHANNELS DO WE READ" (see channels())
     So: one enumeration, one cursor per channel, and the invariant in poll_stream, which is that a
     message the bus read is staged as a durable inbound record before the cursor moves past it.
 
-REGISTRY (secret; env AGENT_CENTER_CONFIG, else the registry file in the Agent Center config dir)
+REGISTRY (config.schema.json registry; env AGENT_CENTER_CONFIG, else registry.json in the companion)
     streams.<name>.channel_id   -- required to poll a REGISTERED stream (absent -> not pollable)
     streams.<name>.inbound      -- optional; false = the bus does not read this channel at all, and
                                    guild discovery may not add it back (an archive the owner keeps
                                    for themselves, or a reference channel full of example commands)
     reader.bot_token_ref        -- cv:// reference to the Discord bot token, resolved through credvault
-    reader.bot_token            -- or the token inline (no vault); never both (bot_credential.py)
+    AGENT_CENTER_BOT_TOKEN or secrets/secrets.env -- the other bot_token sources (bot_credential.py)
 
 STATE (the Agent Center state dir)
     <channel_id>.last  -- last processed message id, keyed on the CHANNEL not the stream name.
@@ -55,6 +55,7 @@ import sys
 import private_data
 import inbound
 import bot_credential
+import config_lifecycle
 import time
 import urllib.error
 import urllib.parse
@@ -87,19 +88,12 @@ def registry_path():
 
 
 def load_registry():
-    try:
-        with open(registry_path(), encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except Exception as e:
-        sys.stderr.write("ingest: registry unreadable (%s)\n" % e)
-        return {}
+    """The effective registry through config_lifecycle, or {} when absent or invalid."""
+    return config_lifecycle.load_or_empty("ingest")
 
 
 def bot_token(reg):
-    """The bot token (reader.bot_token_ref via the credential vault, or inline reader.bot_token).
+    """The bot_token secret (environment, reader.bot_token_ref via the credential vault, or secrets file).
     Raises bot_credential.BotTokenUnavailable when a source is set but cannot produce a value."""
     return bot_credential.resolve(reg)
 
@@ -579,7 +573,7 @@ def poll(reg=None, token=None, log=None, deadline=None):
     reg = reg if reg is not None else load_registry()
     token = token or bot_token(reg)
     if not token:
-        raise RuntimeError("no bot token: set registry.reader.bot_token_ref (or reader.bot_token) in the Agent Center registry")
+        raise RuntimeError("no bot token: set AGENT_CENTER_BOT_TOKEN, registry.reader.bot_token_ref or secrets/secrets.env")
     # Fail CLOSED on an unresolvable owner. A reply can enqueue execution on this machine, so an
     # unset owner must stop the poll rather than quietly widen it to everyone who can post in the
     # channel. This mirrors the missing-token guard directly above.

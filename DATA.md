@@ -38,8 +38,8 @@ each of these local-only paths `transient` with its reason.
 
 ## Initialize and Inspect
 
-1. Create the PRIVATE companion repository, then run `init_config.py --out <companion>` and fill
-   `registry.json` ([CONFIG.md](CONFIG.md#first-setup)).
+1. Create the PRIVATE companion repository, initialize it and fill the registry
+   ([CONFIG.md](CONFIG.md#first-setup)).
 2. Run `reminder.py init` to create or additively upgrade the database.
 3. Run `reminder.py health` for an immutable `quick_check` of the database and the relay registry
    state; it starts no process and sends nothing.
@@ -63,8 +63,8 @@ Nothing in this skill deletes companion files on a schedule.
 ## Restore and Relocate
 
 Restore by cloning the companion and pointing `SCHEDULE_REMINDER_CONFIG` at it, then run
-`reminder.py import-text --from data/export` to rebuild a missing database, `verify_config.py` and
-`reminder.py health`. A secondary machine reads a database rebuilt under `data/replica/`. Stop the
+`reminder.py import-text --from data/export` to rebuild a missing database, `config_cli.py doctor`,
+`verify_config.py` and `reminder.py health`. A secondary machine reads a database rebuilt under `data/replica/`. Stop the
 scheduled task before moving a live database, never copy a live WAL database as an ordinary file, and
-never copy an old database over newer work. To switch companions, follow Switching Configurations in
-[CONFIG.md](CONFIG.md#switching-configurations); nothing is copied between companions.
+never copy an old database over newer work. To switch companions, follow Switching Companions in
+[CONFIG.md](CONFIG.md#switching-companions); nothing is copied between companions.

@@ -2,8 +2,13 @@
 
 Track todos, events and progress in a crash-safe SQLite store; fire due reminders via Discord through one stable CLI/JSON API.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built with skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet?style=flat)](https://github.com/DaizeDong/skill-smith)
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v1.0.1](https://img.shields.io/badge/Version-v1.0.1-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
+<!-- /generated:badges -->
 
 ## What It Is
 
@@ -26,13 +31,16 @@ to persist, call the relay directly. How it works and every command are in
 
 ```bash
 git clone https://github.com/DaizeDong/schedule-reminder.git ~/.claude/plugins/schedule-reminder
-python -m pip install -r requirements.txt -e "$(git config --get fleet.guards)"
+python -m pip install -r requirements.txt
+# plus the fleet_guards package (the companion resolver), installed from its source
 ```
 
-Runtime data lives only in a PRIVATE versioned companion repository named by
-`SCHEDULE_REMINDER_CONFIG`; create it, then run `skills/schedule-reminder/scripts/init_config.py`, fill `registry.json`, run
-`skills/schedule-reminder/scripts/verify_config.py` and `skills/schedule-reminder/scripts/reminder.py init`. The registry fields, the bot
-token and switching companions are in [CONFIG.md](CONFIG.md). Storage overrides, the database and the
+Configuration and runtime data live only in a PRIVATE versioned companion repository named by
+`SCHEDULE_REMINDER_CONFIG`. Create it, run `skills/schedule-reminder/scripts/config_cli.py init`, set
+the registry streams, then run `skills/schedule-reminder/scripts/verify_config.py` and
+`skills/schedule-reminder/scripts/reminder.py init`. Every registry field, the bot token, upgrades
+and switching companions are in [CONFIG.md](CONFIG.md), generated from
+[config.schema.json](config.schema.json). Storage overrides, the database and the
 5-minute task declared in [automation/tasks.json](automation/tasks.json) are described in
 [deployment.md](skills/schedule-reminder/reference/deployment.md). This repository ships no task
 installer; a registration tool that reads the manifest installs it.

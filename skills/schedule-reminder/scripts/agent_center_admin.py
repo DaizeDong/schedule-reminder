@@ -51,7 +51,8 @@ def _load_registry(path: str) -> dict:
     if not reg.get("guild_id"):
         raise AdminError("registry.guild_id is required")
     if not bot_credential.configured(reg):
-        raise AdminError("registry.reader.bot_token_ref (or reader.bot_token) is required")
+        raise AdminError("the bot_token secret is required: AGENT_CENTER_BOT_TOKEN, "
+                         "registry.reader.bot_token_ref or secrets/secrets.env")
     return reg
 
 
@@ -62,7 +63,8 @@ def _bot_token(reg: dict) -> str:
     except bot_credential.BotTokenUnavailable as error:
         raise AdminError(str(error)) from None
     if not token:
-        raise AdminError("registry.reader.bot_token_ref (or reader.bot_token) is required")
+        raise AdminError("the bot_token secret is required: AGENT_CENTER_BOT_TOKEN, "
+                         "registry.reader.bot_token_ref or secrets/secrets.env")
     return token
 
 

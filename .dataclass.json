@@ -14,7 +14,8 @@
     "notification-payloads/",
     "db.sqlite3",
     "registry.json",
-    "automation/tasks.local.json"
+    "automation/tasks.local.json",
+    "secrets/"
   ],
   "data_sealed": [],
   "fixture": [

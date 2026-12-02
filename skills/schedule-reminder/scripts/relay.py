@@ -30,8 +30,8 @@ TWO TRANSPORTS, ONE EGRESS
     Agent Center readable at a glance, and it needs no bot permissions. But a webhook is BOUND to
     the channel it was created for and cannot carry a file, so two jobs are impossible on it:
     answering in whichever channel a command was typed in, and posting an image. Those go over the
-    bot token instead (registry.reader.bot_token_ref or reader.bot_token, the same one ingest reads
-    with; see bot_credential.py).
+    bot token instead (the bot_token secret, the same one ingest reads with; see
+    bot_credential.py).
 
     Transport is selected without exposing transport details to the caller:
         files given, or channel_id given   -> bot
@@ -69,6 +69,7 @@ from pathlib import Path
 import json
 import os
 import bot_credential
+import config_lifecycle
 import machine_role
 import private_data
 import sys
@@ -350,20 +351,14 @@ def registry_path() -> str:
 
 
 def load_registry() -> dict:
-    """Return the registry dict, or {} if absent/unreadable (caller falls back to Big Brother)."""
+    """Return the effective registry, or {} if absent or invalid (caller falls back to Big Brother).
+
+    Read through config_lifecycle, so it is validated against config.schema.json; a malformed
+    registry writes one masked stderr line instead of crashing a skill's alert path."""
     snapshot = _REGISTRY_SNAPSHOT.get()
     if snapshot is not None:
         return snapshot
-    p = registry_path()
-    try:
-        with open(p, encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except Exception as e:  # malformed registry must not crash a skill's alert path
-        sys.stderr.write("relay: registry unreadable (%s)\n" % type(e).__name__)
-        return {}
+    return config_lifecycle.load_or_empty("relay")
 
 
 def _post_webhook(url: str, payload: dict) -> bool:
@@ -633,7 +628,7 @@ def send(content: str, stream: str | None = None, channel_id: str | None = None,
         return False
     token = bot_token(reg)
     if not token:
-        sys.stderr.write("relay: no usable bot token (reader.bot_token_ref / reader.bot_token); "
+        sys.stderr.write("relay: no usable bot token (AGENT_CENTER_BOT_TOKEN, reader.bot_token_ref or secrets/secrets.env); "
                          "cannot use the bot transport\n")
         return False
     return _post_bot(str(chan), content, files, token)

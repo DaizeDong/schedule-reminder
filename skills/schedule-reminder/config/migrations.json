@@ -1,0 +1,12 @@
+{
+  "transitions": [
+    {
+      "from": 0, "to": 1, "kind": "transform", "module": "0001_from_legacy.py",
+      "summary": "Adopt config.schema.json; registry.json keeps its path and every key the readers use, while its version marker and comment keys are dropped and the stamp records the schema",
+      "legacy_markers": ["registry.json"],
+      "sources": ["registry.json"],
+      "retire": ["/version", "/schema_version", "/guild_name", "/_note", "/big_brother/transport", "/big_brother/desc",
+                 "/reader/note", "/commands/_note", "/streams/*/_why_inbound_false", "/streams/*/_why_registered"]
+    }
+  ]
+}

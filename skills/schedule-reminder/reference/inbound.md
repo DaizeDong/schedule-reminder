@@ -100,7 +100,7 @@ judgment chain, and a claimed message never reaches a model.
 - **User vs bot.** `ingest.py` counts a message as a user reply only when it is neither `author.bot`
   nor a `webhook_id` post, so the skill's own relay/digest confirmations never feed back on
   themselves. Bot token: the resolver above (`AGENT_CENTER_BOT_TOKEN`, `reader.bot_token_ref` or
-  `reader.bot_token`).
+  `secrets/secrets.env` in the companion).
   Same urllib `User-Agent` gotcha as relay (Discord 403s the default).
 - **Cursors** live in `<state-dir>/<channel-id>.last` under the Agent Center config dir, and the
   reaction seen sets in `<state-dir>/<key>.reactions.seen`, where `<key>` is the stream name for
