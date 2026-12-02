@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0] - 2026-12-02
+
+### Added
+- `config.schema.json` defines the registry: every field with its type, default, scope and description, the `bot_token` secret and every runtime variable. `CONFIG.md` generates its tables from it.
+- `scripts/config_cli.py` (`where`, `init`, `set`, `unset`, `show`, `doctor`, `migrate`) and the read-only loader `scripts/skill_config.py`; the companion carries a `.skill-config.json` stamp.
+- Migration 0 to 1: `registry.json` keeps its path and every key the readers use; the `version` marker, `guild_name`, the descriptive `big_brother` keys, `reader.note` and underscore comment keys are dropped.
+- The bot token can come from `AGENT_CENTER_BOT_TOKEN=<value>` in the companion's `secrets/secrets.env`.
+
+### Changed
+- `relay.py`, `ingest.py` and `verify_config.py` read the registry through the loader: an invalid or unstamped registry is reported with a masked message and the fix, and relay and ingest send nothing for it.
+- The profile record is `.skill-profile.json`; the README carries the generated badge row.
+
+### Removed
+- The inline `reader.bot_token`; use `AGENT_CENTER_BOT_TOKEN`, `reader.bot_token_ref` or `secrets/secrets.env`.
+- `init_config.py` (replaced by `config_cli.py init`) and `config.contract.json`.
+
 ## [1.0.1] - 2026-12-02
 
 ### Changed
