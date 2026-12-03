@@ -1,5 +1,9 @@
 # schedule-reminder
 
+<!-- generated:languages -->
+**English** | [简体中文](README_CN.md)
+<!-- /generated:languages -->
+
 Track todos, events and progress in a crash-safe SQLite store; fire due reminders via Discord through one stable CLI/JSON API.
 
 <!-- generated:badges -->
@@ -54,9 +58,11 @@ installer; a registration tool that reads the manifest installs it.
 
 ## Documentation
 
-- [PHILOSOPHY.md](PHILOSOPHY.md)
+<!-- generated:docs -->
 - [CONFIG.md](CONFIG.md)
 - [DATA.md](DATA.md)
+- [PHILOSOPHY.md](PHILOSOPHY.md)
+<!-- /generated:docs -->
 
 ## Acknowledgements and Citation
 
