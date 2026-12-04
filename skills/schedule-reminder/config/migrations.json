@@ -52,6 +52,52 @@
           "from": "data/todo-actions",
           "to": "data/work/actions"
         }
+      ],
+      "local_moves": [
+        {
+          "from": "secrets/secrets.env",
+          "to": "secrets/bot.env"
+        },
+        {
+          "from": "data/db.sqlite3",
+          "to": "local:store.sqlite3"
+        },
+        {
+          "from": "data/db.sqlite3-wal",
+          "to": "local:store.sqlite3-wal"
+        },
+        {
+          "from": "data/db.sqlite3-shm",
+          "to": "local:store.sqlite3-shm"
+        },
+        {
+          "from": "data/replica/db.sqlite3",
+          "to": "local:replica/store.sqlite3"
+        },
+        {
+          "from": "data/replica/db.sqlite3-wal",
+          "to": "local:replica/store.sqlite3-wal"
+        },
+        {
+          "from": "data/replica/db.sqlite3-shm",
+          "to": "local:replica/store.sqlite3-shm"
+        },
+        {
+          "from": "state/ingest_tick.log",
+          "to": "local:logs/ingest.log"
+        },
+        {
+          "from": "agent-runs/workspaces",
+          "to": "local:workspaces"
+        },
+        {
+          "from": "data/verify",
+          "to": "local:verify"
+        },
+        {
+          "from": "agent-runs/*/run.log",
+          "to": "local:orders/*/run.log"
+        }
       ]
     }
   ]
