@@ -83,7 +83,7 @@ live database, and never copy an old database over newer work.
 ## First Setup
 
 <!-- generated:config-setup -->
-Discovery: `--config-dir`, then `SCHEDULE_REMINDER_CONFIG`, then `SCHEDULE_REMINDER_DATA_DIR` when it ends in `data`, then a proven sibling `schedule-reminder-config`.
+Discovery: `--config-dir`, then `SCHEDULE_REMINDER_CONFIG`, then a proven sibling `schedule-reminder-config`; `SCHEDULE_REMINDER_DATA_DIR` is retired and refused.
 
 ```bash
 python skills/schedule-reminder/scripts/config_cli.py init --config-dir <private-clone>
