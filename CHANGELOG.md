@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.0] - 2026-12-04
+
+### Added
+- `layout.json`: the companion is one tree with a description on every node, designed from what the skill does. Code reaches every file by address through `fleet_guards.runtime`; `DATA.md` renders the tree.
+- Migration 1 to 2 (`config_cli.py migrate`): the registry moves to `config/registry.json`; each channel's cursor, reaction seen-set and baseline move into `data/inbound/channels/<channel id>/`; staged inbound records and dispatch claims go under `data/inbound/`; work orders (`request.txt`, `events.jsonl`, each round's answer) under `data/work/orders/`; todo-action workspaces under `data/work/actions/`. Files of the reader retired before schema 1 (stream-name cursors, inbox files) and the owner DM cache are dropped; history keeps them.
+- `reminder.py export-text` and `import-text` default to the `store-export` node.
+
+### Changed
+- The live database, the secondary replica, the inbound log, locks, prompts, raw executor records, verify output, runner logs and order workspaces live in the machine-local root (`%LOCALAPPDATA%/skill-local/schedule-reminder-<id8>/`), never in the companion. `SCHEDULE_DB_PATH` still overrides the database file.
+- Reaction seen-sets are keyed on the channel id instead of the stream name.
+- Lock files live in the local `locks` node instead of beside the record they guard.
+- Notification payload snapshots go to the `notifications` node; receipts record `notifications/<id>.txt`.
+- The bot token file is `secrets/bot.env` (ignored, a `track: local` secret).
+- The scheduled task's health check drops the database-age artifact; the run-age check stays.
+
+### Removed
+- `storage.contract.json`, replaced by `layout.json`.
+- `SCHEDULE_REMINDER_DATA_DIR` and `AGENT_CENTER_RUNS`: every path comes from the layout and the companion.
+
 ## [1.1.1] - 2026-12-02
 
 ### Added
