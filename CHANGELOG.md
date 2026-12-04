@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1] - 2026-12-04
+
+### Fixed
+- `SCHEDULE_REMINDER_DATA_DIR` is refused with a rename instruction to `SCHEDULE_REMINDER_CONFIG`, as schema 2 requires; the vendored `skill_config.py` no longer honours it.
+- The schema 2 transition declares `local_moves` for this machine's untracked files: `secrets/secrets.env` to `secrets/bot.env`, and the database, replica, ingest log, workspaces, verify scratch and run logs to the machine-local root.
+
+### Added
+- `config_cli.py migrate --inventory-local` records this machine's untracked companion and machine-local files (path, size, sha256, never values) in `.git/skill-migrate/`; `--apply` also writes `plan.json`, pre-images and a progress log there; `--apply --local-only` moves the recorded files after another machine pulls a migrated companion; `--finish` deletes the workspace.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added
