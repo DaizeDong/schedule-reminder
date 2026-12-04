@@ -35,7 +35,7 @@ def _workspace(root):
     import private_data
     try:
         resolved = private_data.assert_writable_path(root).resolve()
-        private = private_data.assert_writable_path(private_data.data_dir()).resolve()
+        private = private_data.assert_writable_path(private_data.path("actions")).resolve()
         if not resolved.is_relative_to(private):
             return None
     except (OSError, ValueError, RuntimeError):

@@ -450,7 +450,7 @@ def run_verify(cmd, workspace):
     script = None
     try:
         if sys.platform == "win32":
-            directory = private_data.data_dir()/"verify"
+            directory = private_data.path("verify-scratch")
             private_data.check_destination(directory)
             directory.mkdir(parents=True, exist_ok=True)
             fd, script = tempfile.mkstemp(prefix="agent_verify_", suffix=".ps1", dir=directory)
@@ -607,7 +607,14 @@ def _run_approach_owned(item, stream, request, workspace, approach, post_reports
     op = agent_task.operation(item_id)
     if not op or not agent_task.owns(item_id, generation):
         return {"outcome": "cancelled"}
-    adir = os.path.join(agent_task.run_dir(item), op["attempt_id"], "a%d" % approach)
+    adir = "%s/a%d" % (op["attempt_id"], approach)
+    order = agent_task.order_name(item)
+
+    def kept(rel):
+        return str(private_data.path("order-attempts", order=order, sub=rel))
+
+    def local(rel):
+        return str(private_data.path("order-rounds", order=order, sub=rel))
     sigs, last_failure, rnd = [], None, 0
 
     def stop(outcome, note):
@@ -617,17 +624,17 @@ def _run_approach_owned(item, stream, request, workspace, approach, post_reports
 
     while True:
         rnd += 1
-        rdir = os.path.join(adir, "r%d" % rnd)
+        rdir = "%s/r%d" % (adir, rnd)
         if not agent_task.checkpoint(item_id, generation, "acting", fields={
                 agent_task.EXT_ROUND: rnd, agent_task.EXT_APPROACH: approach},
                 progress=min(90, 10 + rnd * 10)):
             return {"outcome": "cancelled"}
         prompt = act_prompt(request, workspace, last_failure, fresh=(approach > 0 and rnd == 1))
         prompt += "\nApproach: " + APPROACH_CHAINS[approach][0]
-        _write(os.path.join(rdir, "prompt.txt"), prompt)
+        _write(local(rdir + "/prompt.txt"), prompt)
         result = _observed_call("actor", _llm, prompt, ACT_TIMEOUT, "agent")
-        _write(os.path.join(rdir, "actor.json"), json.dumps(_result_record(result), ensure_ascii=False))
-        _write(os.path.join(rdir, "answer.txt"), result.text or result.error or "")
+        _write(local(rdir + "/actor.json"), json.dumps(_result_record(result), ensure_ascii=False))
+        _write(kept(rdir + "/answer.txt"), result.text or result.error or "")
         if (result.error or getattr(result, "outcome", None) != "success" or not result.text
                 or type(getattr(result, "execution_started", None)) is not bool):
             outcome = "reconcile" if getattr(result, "execution_started", None) is not False else "failed"
@@ -644,7 +651,7 @@ def _run_approach_owned(item, stream, request, workspace, approach, post_reports
             cmd, summary, changed = terms
             contracted = True
             rc, out = run_verify(str(cmd), workspace) if cmd else (None, "(no executable verification)")
-            _write(os.path.join(rdir, "verify.txt"), "cmd: %s\nrc: %s\n\n%s" % (cmd, rc, out))
+            _write(local(rdir + "/verify.txt"), "cmd: %s\nrc: %s\n\n%s" % (cmd, rc, out))
         if cmd and rc != 0:
             if rc in (124, 127, 130):
                 return stop("reconcile", "verification interrupted: " + out[:200])

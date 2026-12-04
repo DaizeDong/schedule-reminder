@@ -77,7 +77,7 @@ python relay.py health                 # registry sane? (no network, no secrets)
   failure: `AGENT_CENTER_BOT_TOKEN` in the environment (an explicit injection, for a machine without
   a vault key); else `reader.bot_token_ref`, a `cv://` reference resolved at use through the
   credvault Python library, so the value never sits in the registry file; else an
-  `AGENT_CENTER_BOT_TOKEN=<value>` line in the companion's `secrets/secrets.env` (an install without
+  `AGENT_CENTER_BOT_TOKEN=<value>` line in the companion's `secrets/bot.env` (an install without
   a vault). Naming both the reference and the file is a configuration error, because a stale copy
   must never cover for a reference that failed. The registry holds no inline token.
   When a reference cannot be resolved (package not importable by the interpreter running the task,

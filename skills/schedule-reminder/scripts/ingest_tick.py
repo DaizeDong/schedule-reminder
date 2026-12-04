@@ -65,7 +65,7 @@ def _log(msg):
         stamp = "?"
     line = "%s %s" % (stamp, msg)
     print(line, file=sys.stderr)
-    path = _LOG or str(private_data.config_root()/"state"/"ingest_tick.log")
+    path = _LOG or str(private_data.path("ingest-log"))
     with private_data.open_for_write(path, "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
@@ -108,7 +108,7 @@ def run(only_stream=None, post=True):
             break
         stream = record["stream"]
         try:
-            with inbound.processing(record, ingest.state_dir()) as current:
+            with inbound.processing(record) as current:
                 if not current or current["status"] != "pending":
                     continue
                 budget = max(1, TASK_LIMIT_S - RESERVE_S - (time.monotonic() - start))
@@ -124,7 +124,7 @@ def run(only_stream=None, post=True):
                     message = current["payload"]
                     claimed, remaining, results = commands.route(
                         [message], stream, channel, reg, log=_log, post=post, timeout_cap=budget,
-                        before_run=lambda name: inbound.command_started(current, name, ingest.state_dir()))
+                        before_run=lambda name: inbound.command_started(current, name))
                     if results:
                         handled_cmds.setdefault(stream, []).extend(results)
                     command_claimed = bool(claimed)
@@ -142,7 +142,7 @@ def run(only_stream=None, post=True):
                         final=current.get("failures", 0) + 1 >= inbound.MAX_FAILURES)
                 error = None if done else ("command failed; explicit retry required"
                                             if command_claimed else "dispatch did not finish")
-                status = inbound.attempted(current, done, error, ingest.state_dir(),
+                status = inbound.attempted(current, done, error,
                                            retryable=not command_claimed)
                 if status == "failed":
                     _log("tick: dispatch[%s] gave up after %d attempts; rearm with --retry-command %s"
@@ -171,7 +171,7 @@ def main():
                     help="explicitly rearm one failed command or exhausted dispatch after checking its effects")
     a = ap.parse_args()
     if a.retry_command:
-        inbound.retry_command(a.retry_command, ingest.state_dir())
+        inbound.retry_command(a.retry_command)
     out = run(only_stream=a.stream, post=a.post)
     print(json.dumps(out, ensure_ascii=False))
     return 0

@@ -172,16 +172,21 @@ def uuid7():
 # DB path / connection / pragmas
 # =================================================================================================
 def default_db_path():
-    return os.environ.get("SCHEDULE_DB_PATH") or str(private_data.data_dir()/"db.sqlite3")
+    return os.environ.get("SCHEDULE_DB_PATH") or str(private_data.path("store"))
+
+
+def export_dir():
+    """The store-export folder in the companion: one <table>.jsonl per table."""
+    return str(private_data.path("store-export", table="items").parent)
 
 
 def _replica_target(path):
-    """True when path is a database directly under the companion's data/replica/ directory.
+    """True when path is a database directly in the folder of the local replica node.
 
     That read-only copy is what a secondary machine reads; it is rebuilt there from the primary's
     export, so import_text (and the init it runs) may write it on a secondary machine."""
     try:
-        replica = (private_data.config_root() / "data" / "replica").resolve()
+        replica = private_data.path("replica").parent.resolve()
     except (ImportError, ValueError, PermissionError):
         return False
     return Path(path).resolve().parent == replica
@@ -194,7 +199,7 @@ def _connect(db_path=None, *, readonly=False, create=False, immutable=False, _re
     public tree). A plain read-only connection skips it; owner reads use admitted_connection."""
     path = db_path or default_db_path()
     if not readonly:
-        # Reminders are written on the primary only; reads stay open. The one exception is import_text rebuilding the read-only copy under data/replica/.
+        # Reminders are written on the primary only; reads stay open. The one exception is import_text rebuilding the read-only replica.
         if not (_replica and _replica_target(path)):
             machine_role.refuse_on_secondary()
         _admit(path)
@@ -417,7 +422,7 @@ def export_text(out_dir, db_path=None):
 def import_text(in_dir, db_path=None):
     """Rebuild a MISSING database from an export_text directory. Refuses an existing database.
 
-    On a secondary machine this works only for a target under the companion's data/replica/."""
+    On a secondary machine this works only for a target in the replica node's folder."""
     path = db_path or default_db_path()
     if os.path.exists(path):
         raise SkillError("ERR_EXISTS", "database already exists; import only rebuilds a missing one")

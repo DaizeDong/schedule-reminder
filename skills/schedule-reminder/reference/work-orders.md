@@ -23,8 +23,9 @@ calls, command execution and database changes. It is not a dry run. See
 
 - **A work order is an ordinary pool item** (`source=agent-center:work`, `due_at` NULL so a running
   order never trips the reminder notifier). `ext` holds only short fixed `x_agent_exec_*` fields;
-  the request text, prompts, per-round transcripts and check output are files in a run directory
-  in the PRIVATE companion. Enqueue atomically saves the request and its integrity digest before
+  the request text, prompts, per-round transcripts and check output are files in the order's folder:
+  the request, events and each round's answer in the PRIVATE companion (`orders`), prompts, raw
+  records, check output and the runner log in this machine's local root (`order-scratch`). Enqueue atomically saves the request and its integrity digest before
   publishing the item. Reusing an action identity preserves the original request.
 - **Each claim owns a generation.** One transaction reserves the serial writer and publishes the
   item state, execution metadata and operation generation. The runner must claim that generation
@@ -81,7 +82,7 @@ calls, command execution and database changes. It is not a dry run. See
   The stall signature hashes the check's return code, its normalized output and the current bytes
   of the reported files. Dispatch uses a requested folder that exists in place; an order with no
   usable folder (none, a missing one, the home directory or a filesystem root) gets its own
-  directory under `agent-runs/workspaces/`, so its files stay out of the home directory.
+  folder in the local `order-workspaces` node, so its files stay out of the home directory.
 - **Work-order reads and writes are in process.** `agent_task.orders`/`get` read the store
   directly, and every lifecycle write is a generation-fenced store transaction. No reminder.py
   child is started on the tick or runner path.
@@ -99,7 +100,7 @@ calls, command execution and database changes. It is not a dry run. See
   which is longer than the console's 30 s budget for the whole stop command.
 - **Launch and stop exclude each other, nothing else is locked.** Every state change is a fenced
   store transaction, so the claim, the runner's own `finish`, enqueue and the reaper take no
-  lock. The run-root `.lifecycle.lock` is held only from the spawn checkpoint to the PID receipt
+  lock. The lifecycle lock (in the local `locks` node) is held only from the spawn checkpoint to the PID receipt
   in `launch`, and around saving stop intent, terminating and cancelling in `stop`, so a stop
   cannot land in the window where a spawned runner has no recorded identity. Owner reports are
   sent after the lock is released.
@@ -145,7 +146,7 @@ calls, command execution and database changes. It is not a dry run. See
   independently prove its contents. Recovery releases cleanup ownership without replaying work
   or marking the task successful.
 - **The runner is started with `CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW`** under `python.exe`
-  (never `pythonw.exe`), and writes output into its private run directory. `DETACHED_PROCESS` is
+  (never `pythonw.exe`), and writes its output to the order's local `order-log`. `DETACHED_PROCESS` is
   deliberately absent: Windows ignores `CREATE_NO_WINDOW` when both are set, which left the runner
   with no console, so each console program it started opened a visible window. The runner now has
   one hidden console that its children inherit.

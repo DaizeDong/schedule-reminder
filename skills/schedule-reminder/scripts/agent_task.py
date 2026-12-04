@@ -99,7 +99,7 @@ def launch_lock():
     the gap the store cannot see: a stop that arrives between the spawn and the PID receipt would
     find neither a process to kill nor a reason to cancel. Hold it for that window and nothing
     slower (no notification, no model call)."""
-    return private_data.file_lock(os.path.join(runs_root(), ".lifecycle.lock"))
+    return private_data.file_lock("work-orders:lifecycle")
 
 
 def _utcnow():
@@ -138,17 +138,26 @@ def exec_state(item):
 
 
 # --------------------------------------------------------------------------- run directory (DATA)
+def order_name(item):
+    """The order's folder name under the `orders` node: its recorded run directory, else its id."""
+    return _ext(item).get(EXT_DIR) or item["id"]
+
+
 def runs_root():
-    """Where per-order run records live. Real runtime output, so it is OUTSIDE this repo, in the
-    private companion that already holds every other piece of bus state. Assembled with os.path.join
-    rather than written as a literal path, matching the rest of the bus. There is no in-repo
-    fallback: if this cannot be created the runner fails loudly instead of writing into the repo."""
-    return os.environ.get("AGENT_CENTER_RUNS") or str(private_data.config_root()/"agent-runs")
+    """The `orders` node: per-order records in the private companion. Real runtime output, so it
+    is OUTSIDE this repo; there is no in-repo fallback, and a missing companion fails loudly."""
+    return str(private_data.path("orders", order="0").parent)
 
 
 def run_dir(item):
-    """An order's run directory. Writers create it through private_data.open_for_write."""
-    return os.path.join(runs_root(), _ext(item).get(EXT_DIR) or item["id"])
+    """An order's record folder (request, events, attempts). Writers create it through
+    private_data.open_for_write."""
+    return str(private_data.path("orders", order=order_name(item)))
+
+
+def scratch_dir(item):
+    """What stays on this machine for an order: runner log, prompts, raw records, verify output."""
+    return str(private_data.path("order-scratch", order=order_name(item)))
 
 
 def append_event(item, kind, **fields):
@@ -167,9 +176,9 @@ def default_workspace():
 def order_workspace(token):
     """A dedicated workspace for one order, stable for one action identity.
 
-    It lives beside the run records in the private companion and is created here, so an order
-    with no usable folder of its own does not write its files into the home directory."""
-    path = os.path.join(runs_root(), "workspaces", hashlib.sha256(str(token).encode("utf-8")).hexdigest()[:32])
+    It lives in this machine's local root and is created here, so an order with no usable folder
+    of its own does not write its files into the home directory."""
+    path = str(private_data.path("order-workspaces", sub=hashlib.sha256(str(token).encode("utf-8")).hexdigest()[:32]))
     private_data.check_destination(path)
     os.makedirs(path, exist_ok=True)
     return path

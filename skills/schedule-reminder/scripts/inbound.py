@@ -1,6 +1,6 @@
 """Durable PRIVATE inbound work and action receipts; never stored in public source.
 
-One lock per inbound record, `<record>.json.process.lock`, serializes every change to it: staging,
+One lock per inbound record (in the local `locks` tree) serializes every change to it: staging,
 processing and the manual rearm. The tick holds it for the whole processing span, so the status
 writers below (`attempted`, `command_started`) are only ever called under it and take no lock of
 their own.
@@ -12,7 +12,6 @@ import hashlib
 import json
 import os
 import re
-from pathlib import Path
 import tempfile
 import private_data
 
@@ -21,10 +20,6 @@ MAX_FAILURES = 3
 
 def identity(*parts):
     return hashlib.sha256(json.dumps(parts, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
-
-
-def root(state_root=None):
-    return Path(state_root) if state_root else private_data.data_dir()/"state"
 
 
 def _read(path):
@@ -53,19 +48,19 @@ def _write(path, value):
             os.remove(temporary)
 
 
-def _path(record_id, state_root=None):
-    return root(state_root)/"inbound"/(record_id+".json")
+def _path(record_id):
+    return private_data.path("inbound-records", record=record_id)
 
 
 def _lock(path):
-    return private_data.file_lock(str(path)+".process.lock")
+    return private_data.file_lock(str(path)+".process")
 
 
-def stage(stream, channel_id, message_id, kind, payload, state_root=None):
+def stage(stream, channel_id, message_id, kind, payload):
     if not message_id or not channel_id:
         raise ValueError("durable inbound work requires channel and message identity")
     key = identity(kind, str(channel_id), str(message_id))
-    path = _path(key, state_root)
+    path = _path(key)
     current = _read(path)   # records are replaced atomically, so this read needs no lock
     if current is not None:
         return current
@@ -79,8 +74,8 @@ def stage(stream, channel_id, message_id, kind, payload, state_root=None):
     return current
 
 
-def pending(state_root=None):
-    directory = root(state_root)/"inbound"
+def pending():
+    directory = _path("0"*64).parent
     if not directory.exists():
         return []
     result = []
@@ -92,18 +87,18 @@ def pending(state_root=None):
 
 
 @contextmanager
-def processing(record, state_root=None):
-    path = _path(record["id"], state_root)
+def processing(record):
+    path = _path(record["id"])
     with _lock(path):
         yield _read(path)
 
 
-def attempted(record, completed, error=None, state_root=None, *, retryable=True):
+def attempted(record, completed, error=None, *, retryable=True):
     """Record one processing attempt. Call only inside `processing` for the same record.
 
     Returns the new status: completed, pending (another attempt will follow), failed (retryable
     attempts exhausted) or command_failed."""
-    path = _path(record["id"], state_root)
+    path = _path(record["id"])
     current = _read(path)
     if current is None:
         raise ValueError("durable inbound record disappeared")
@@ -116,10 +111,10 @@ def attempted(record, completed, error=None, state_root=None, *, retryable=True)
     return status
 
 
-def command_started(record, name, state_root=None):
+def command_started(record, name):
     """Persist uncertain command execution before calling a potentially non-idempotent handler.
     Call only inside `processing` for the same record."""
-    path = _path(record["id"], state_root)
+    path = _path(record["id"])
     current = _read(path)
     if current is None or current["status"] != "pending":
         raise ValueError("command is not pending")
@@ -128,11 +123,11 @@ def command_started(record, name, state_root=None):
     _write(path, current)
 
 
-def retry_command(record_id, state_root=None):
+def retry_command(record_id):
     """Explicitly rearm a failed or uncertain record after its effects have been reviewed."""
     if not isinstance(record_id, str) or re.fullmatch(r"[0-9a-f]{64}", record_id) is None:
         raise ValueError("retry requires the full durable inbound id")
-    path = _path(record_id, state_root)
+    path = _path(record_id)
     with _lock(path):
         current = _read(path)
         if current is None or current["status"] not in ("command_failed", "failed"):
@@ -145,8 +140,8 @@ def retry_command(record_id, state_root=None):
 
 @contextmanager
 def dispatch_record(stream, message_id):
-    path = root()/"dispatch"/(identity(stream, str(message_id))+".json")
-    with private_data.file_lock(str(path)+".lock"):
+    path = private_data.path("dispatch-claims", claim=identity(stream, str(message_id)))
+    with private_data.file_lock(str(path)):
         value = _read(path) or {"schema_version": 1, "plan": None, "outcomes": {}}
         def save():
             _write(path, value)

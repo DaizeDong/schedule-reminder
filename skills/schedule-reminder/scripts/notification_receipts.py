@@ -20,6 +20,7 @@ import sys
 import time
 import uuid
 
+import private_data
 import relay
 import store
 
@@ -155,8 +156,10 @@ def _valid_digest(value):
 
 
 def _valid_payload_artifact(value):
-    prefix, suffix = "notification-payloads/", ".txt"
-    if not isinstance(value, str) or not value.startswith(prefix) or not value.endswith(suffix):
+    suffix = ".txt"
+    prefix = next((p for p in ("notifications/", "notification-payloads/")
+                   if isinstance(value, str) and value.startswith(p)), None)
+    if prefix is None or not value.endswith(suffix):
         return False
     identity = value[len(prefix):-len(suffix)]
     return len(identity) == 32 and all(c in "0123456789abcdef" for c in identity)
@@ -321,7 +324,7 @@ def deliver(event: Event, content: str, *, channel_id=None, files=None, username
             if channel_id or username or fallback != 'none':
                 raise relay.PreparationError('custom_notifier_policy_conflict')
             prepared = relay.prepare_command(command, stream=event.stream, files=paths, content=body,
-                snapshot_dir=Path(db_path or store.default_db_path()).absolute().parent / "notification-payloads")
+                snapshot_dir=private_data.path("notifications", payload="0" * 32).parent)
         else:
             prepared = relay.prepare_send(stream=event.stream, channel_id=channel_id,
                 files=paths, username=username, fallback=fallback)
@@ -331,7 +334,7 @@ def deliver(event: Event, content: str, *, channel_id=None, files=None, username
                        for attachment in prepared.get("files", ())]
         prepared_hash = hashlib.sha256(_json([body, file_hashes]).encode()).hexdigest()
         snapshot = prepared.get("snapshot_file")
-        payload_artifact = "notification-payloads/" + Path(snapshot).name if snapshot is not None else None
+        payload_artifact = "notifications/" + Path(snapshot).name if snapshot is not None else None
     except Exception as exc:
         # Do not persist raw exception messages: they can include payloads, tokens or paths.
         if prepared is not None:

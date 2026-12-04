@@ -28,7 +28,7 @@ Guild discovery prevents that omission from becoming an unread command. Every me
 is staged as a durable inbound record before its cursor moves:
 
 - `poll_stream` stages every owner message, including ones a handler is about to claim, and then
-  writes the cursor, in one function: the durable trace of what was seen (`inbound/*.json`) is kept
+  writes the cursor, in one function: the durable trace of what was seen (`inbound-records`) is kept
   separately from the decision about what to act on. There is no separate inbox file.
 - **One read per channel per tick.** `ingest.poll()` enumerates the channels once (the operator's
   DM channel id is cached in `owner-dm.channel`, so it is opened once, not every tick) and reads
@@ -100,11 +100,11 @@ judgment chain, and a claimed message never reaches a model.
 - **User vs bot.** `ingest.py` counts a message as a user reply only when it is neither `author.bot`
   nor a `webhook_id` post, so the skill's own relay/digest confirmations never feed back on
   themselves. Bot token: the resolver above (`AGENT_CENTER_BOT_TOKEN`, `reader.bot_token_ref` or
-  `secrets/secrets.env` in the companion).
+  `secrets/bot.env` in the companion).
   Same urllib `User-Agent` gotcha as relay (Discord 403s the default).
-- **Cursors** live in `<state-dir>/<channel-id>.last` under the Agent Center config dir, and the
-  reaction seen sets in `<state-dir>/<key>.reactions.seen`, where `<key>` is the stream name for
-  registered streams and the channel id for discovered ones. First contact with a channel **arms** the cursor (records latest
+- **Cursors** live in the companion at `data/inbound/channels/<channel-id>/cursor.txt` (node
+  `channel-cursor`), beside that channel's reaction seen set (`channel-reactions`) and admission
+  baseline (`channel-baseline`); everything is keyed on the channel id. First contact with a channel **arms** the cursor (records latest
   id, processes nothing): back-processing a newly discovered channel would replay its whole visible
   history through the judgment chain and could enqueue real work from months-old messages.
 - **Schedule**: the `ingest` step of `tick.py` (Windows task **ScheduleReminderTick**, PT5M) runs

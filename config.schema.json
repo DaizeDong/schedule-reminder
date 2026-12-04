@@ -9,20 +9,19 @@
     "registry": {"$ref": "#/$defs/registry"}
   },
   "x-config": {
-    "schema_version": 1,
+    "schema_version": 2,
     "skill": "schedule-reminder",
     "discovery": {"env": "SCHEDULE_REMINDER_CONFIG", "sibling": "schedule-reminder-config"},
-    "documents": {"registry": {"artifact": "registry"}},
+    "documents": {"registry": {"node": "registry"}},
     "secrets": {
       "bot_token": {
-        "sources": ["env:AGENT_CENTER_BOT_TOKEN", "artifact:config-secrets#AGENT_CENTER_BOT_TOKEN"],
+        "sources": ["env:AGENT_CENTER_BOT_TOKEN", "node:bot-token#AGENT_CENTER_BOT_TOKEN"],
         "description": "Discord bot token for channel delivery, inbound polling and owner DMs. The environment wins; registry /reader/bot_token_ref is consulted before the secrets file, and naming both the reference and the file is an error"
       }
     },
     "env": {
-      "AGENT_CENTER_CONFIG": {"type": "string", "description": "Absolute path of a registry file to read instead of the companion's registry.json; it is validated against the same schema. agent_center_admin.py sets it for its own probe."},
+      "AGENT_CENTER_CONFIG": {"type": "string", "description": "Absolute path of a registry file to read instead of the companion's registry node; it is validated against the same schema. agent_center_admin.py sets it for its own probe."},
       "AGENT_CENTER_RELAY_DRYRUN": {"type": "string", "description": "Any nonempty value makes relay.py and the notification layer print what they would send instead of calling Discord."},
-      "AGENT_CENTER_RUNS": {"type": "string", "description": "Directory for agent run records; default agent-runs/ in the companion."},
       "AGENT_EXEC_WORKSPACE": {"type": "string", "description": "Working directory for agent work orders that name none; default the home directory."},
       "AGENT_EXEC_ACT_TIMEOUT": {"type": "integer", "description": "Seconds one agent act round may run; default 1800."},
       "AGENT_EXEC_VERIFY_TIMEOUT": {"type": "integer", "description": "Seconds one verify round may run; default 600."},
@@ -30,8 +29,7 @@
       "AGENT_EXEC_CANCEL_POLL_SECONDS": {"type": "number", "description": "Seconds between cancellation checks during an agent run; default 30."},
       "CLAUDE_MACHINE_ROLE": {"type": "string", "description": "secondary refuses scheduled-task and reminder writes on this machine; unset means primary. Also read from the user environment in the Windows registry."},
       "CLAUDE_MACHINE_ID": {"type": "string", "description": "This machine's fixed id for per-machine paths; unset raises where one is needed."},
-      "SCHEDULE_REMINDER_DATA_DIR": {"type": "string", "description": "Directory for runtime DATA instead of data/ in the companion; it never selects the configuration."},
-      "SCHEDULE_DB_PATH": {"type": "string", "description": "Database file instead of data/db.sqlite3 in the companion."},
+      "SCHEDULE_DB_PATH": {"type": "string", "description": "Database file instead of the store node on this machine's local disk; reminder.py --db overrides it."},
       "SCHEDULE_ACTION_WORKSPACE": {"type": "string", "description": "Workspace of the todo action being recorded; set by the action runner for its child commands."},
       "SCHEDULE_NOW": {"type": "string", "description": "RFC 3339 instant used as the current time, for rehearsals and dry runs."},
       "SCHEDULE_LAPSE_GRACE_DAYS": {"type": "integer", "description": "Days past due before the lapsed sweep closes an item; default 7."},

@@ -102,10 +102,10 @@ to a stream. Their fingerprint identifies the resolved argv/cwd/protocol, but ca
 recipient hidden in a third-party script's own configuration.
 
 `at-file` requires `message_file` whose UTF-8 content matches the prepared text. The producer
-creates a unique snapshot in the PRIVATE `notification-payloads` directory beside its admitted
-database. The command receives that snapshot, so an edit to the original file cannot change the
+creates a unique snapshot in the PRIVATE `notifications` node of the companion. The command receives that snapshot, so an edit to the original file cannot change the
 payload after preparation. The fingerprint retains the original file's identity. The receipt's
-`payload_artifact` records `notification-payloads/<random-id>.txt` relative to the database directory.
+`payload_artifact` records `notifications/<random-id>.txt` relative to the companion's `data/`
+(receipts written before schema 2 may name `notification-payloads/`).
 Cleanup removes the snapshot before process invocation or when `llmcall.process` explicitly
 confirms that the notifier's job is empty (`cleanup_confirmed`). A lost process response or unconfirmed cleanup retains
 the snapshot and leaves delivery uncertain; retries do not invoke the command again. An abrupt

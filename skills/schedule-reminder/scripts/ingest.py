@@ -17,21 +17,21 @@ ONE ANSWER TO "WHICH CHANNELS DO WE READ" (see channels())
     So: one enumeration, one cursor per channel, and the invariant in poll_stream, which is that a
     message the bus read is staged as a durable inbound record before the cursor moves past it.
 
-REGISTRY (config.schema.json registry; env AGENT_CENTER_CONFIG, else registry.json in the companion)
+REGISTRY (config.schema.json registry; env AGENT_CENTER_CONFIG, else config/registry.json in the companion)
     streams.<name>.channel_id   -- required to poll a REGISTERED stream (absent -> not pollable)
     streams.<name>.inbound      -- optional; false = the bus does not read this channel at all, and
                                    guild discovery may not add it back (an archive the owner keeps
                                    for themselves, or a reference channel full of example commands)
     reader.bot_token_ref        -- cv:// reference to the Discord bot token, resolved through credvault
-    AGENT_CENTER_BOT_TOKEN or secrets/secrets.env -- the other bot_token sources (bot_credential.py)
+    AGENT_CENTER_BOT_TOKEN or secrets/bot.env -- the other bot_token sources (bot_credential.py)
 
-STATE (the Agent Center state dir)
-    <channel_id>.last  -- last processed message id, keyed on the CHANNEL not the stream name.
-                          A discovered channel's name is whatever a human typed (emoji, spaces, a
-                          slash) and a rename would orphan a name-keyed cursor, which re-reads that
-                          channel's history and re-answers old messages.
-    owner-dm.channel   -- "<owner id>:<DM channel id>", so the DM is opened once, not every tick.
-    inbound/*.json     -- the durable record of every staged message and reaction (inbound.py);
+STATE (layout.json addresses; one folder per channel, keyed on the CHANNEL id, not the stream name)
+    channel-cursor     -- last processed message id. A discovered channel's name is whatever a
+                          human typed (emoji, spaces, a slash) and a rename would orphan a
+                          name-keyed cursor, which re-reads that channel's history and re-answers
+                          old messages.
+    owner-dm (local)   -- "<owner id>:<DM channel id>", so the DM is opened once, not every tick.
+    inbound-records    -- the durable record of every staged message and reaction (inbound.py);
                           inspect those, there is no separate inbox file.
 
 ONE READ PER CHANNEL PER TICK
@@ -49,8 +49,6 @@ SECRETS: never logs/prints the bot token or webhook URLs. Stdlib only.
 import argparse
 import json
 import os
-from pathlib import Path
-import re
 import sys
 import private_data
 import inbound
@@ -71,18 +69,6 @@ _UA = "AgentCenter-Ingest/1.0 (+https://discord.com)"
 _API = "https://discord.com/api/v10"
 _PAGE = 50
 _REACTOR_PAGE = 100
-_STATE_DIR = None
-
-
-def state_dir():
-    return _STATE_DIR or str(private_data.config_root()/"state")
-
-
-def prepare_state():
-    private_data.check_destination(state_dir())
-    os.makedirs(state_dir(), exist_ok=True)
-
-
 def registry_path():
     return str(private_data.registry_path())
 
@@ -129,19 +115,7 @@ def _is_user(m, owner=None):
 
 def _last_file(channel_id):
     """The cursor, keyed on the channel id. See the STATE note in the module docstring."""
-    return os.path.join(state_dir(), "%s.last" % channel_id)
-
-
-_SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]+$")
-
-
-def _key(stream, channel_id):
-    """Filename-safe state key: the stream name when it is one, else the channel id.
-
-    Registered streams keep their historical file names (mail.reactions.seen). A discovered
-    channel is named by whatever the human typed, which is not a filename, so it falls back to
-    its id."""
-    return stream if stream and _SAFE_KEY.match(stream) else str(channel_id)
+    return str(private_data.path("channel-cursor", channel=str(channel_id)))
 
 
 def _streams(reg):
@@ -185,7 +159,7 @@ def discovered_channels(reg, token, log=None):
 
 
 def _dm_cache_file():
-    return os.path.join(state_dir(), "owner-dm.channel")
+    return str(private_data.path("owner-dm"))
 
 
 def owner_dm_channel(reg, token):
@@ -216,7 +190,6 @@ def owner_dm_channel(reg, token):
     except Exception:
         return None
     try:
-        prepare_state()
         with private_data.open_for_write(_dm_cache_file(), "w", encoding="utf-8") as f:
             f.write("%s:%s" % (uid, channel))
     except (OSError, ValueError):
@@ -250,7 +223,7 @@ def channels(reg, token=None, discover=True, log=None):
 
 
 def _reaction_baseline_file(channel_id):
-    return Path(state_dir()) / ("%s.reaction-baseline.json" % channel_id)
+    return private_data.path("channel-baseline", channel=str(channel_id))
 
 
 def _reaction_baseline(channel_id, owner):
@@ -270,7 +243,7 @@ def _admit_channel(channel_id, token, owner):
     if not owner:
         raise RuntimeError("channel admission requires an explicit owner")
     path = _reaction_baseline_file(channel_id)
-    with private_data.file_lock(str(path) + ".lock"):
+    with private_data.file_lock(str(path)):
         baseline = _reaction_baseline(channel_id, owner)
         if baseline is None:
             messages = _fetch(channel_id, token, limit=50)
@@ -294,7 +267,6 @@ def poll_stream(stream, channel_id, token, owner=None, log=None, page=None):
     `page` is the channel's newest messages (newest first) already read this tick; the new ones are
     taken from it unless every message on a full page is newer than the cursor, in which case the
     read continues from the cursor as it does without a page."""
-    prepare_state()
     lf = _last_file(channel_id)
     after = None
     if os.path.exists(lf):
@@ -332,7 +304,7 @@ def poll_stream(stream, channel_id, token, owner=None, log=None, page=None):
     # Every message read is staged, including ones a command handler will claim a moment later;
     # the tick decides separately what to forward to the judgment chain.
     for message in users:
-        inbound.stage(stream, channel_id, message.get("id"), "text", message, state_dir())
+        inbound.stage(stream, channel_id, message.get("id"), "text", message)
     with private_data.open_for_write(lf, "w") as f:
         f.write(msgs[0]["id"])
         f.flush()
@@ -361,8 +333,8 @@ def format_messages(msgs):
 # dedup against a per-stream seen-set, and stage a durable reaction record dispatch can judge like
 # any other reply. Reading reactions over REST does NOT need the Message Content Intent.
 #
-# Extra STATE (the Agent Center state dir)
-#     <stream>.reactions.seen   -- {"keys": processed "msgid:emoji:userid" keys, "counts":
+# Extra STATE (layout.json address channel-reactions, per channel id)
+#     reactions-seen.json       -- {"keys": processed "msgid:emoji:userid" keys, "counts":
 #                                  {"msgid:emoji": reaction count at the last complete reactor
 #                                  read}}, both bounded to the recent window. A reaction whose
 #                                  count has not changed is not read again. (An older file holding
@@ -401,14 +373,14 @@ def _reactors(channel_id, msg_id, api_ref, token, limit=_REACTOR_PAGE, strict=Fa
     return users
 
 
-def _seen_file(stream):
-    return os.path.join(state_dir(), "%s.reactions.seen" % stream)
+def _seen_file(channel_id):
+    return str(private_data.path("channel-reactions", channel=str(channel_id)))
 
 
-def _load_seen(stream):
+def _load_seen(channel_id):
     """(keys, counts); an unreadable file reads as empty, a bare list as keys without counts."""
     try:
-        with open(_seen_file(stream), encoding="utf-8") as f:
+        with open(_seen_file(channel_id), encoding="utf-8") as f:
             value = json.load(f)
         if isinstance(value, dict):
             return set(value.get("keys") or []), dict(value.get("counts") or {})
@@ -417,9 +389,8 @@ def _load_seen(stream):
         return set(), {}
 
 
-def _save_seen(stream, seen, counts=None):
-    prepare_state()
-    with private_data.open_for_write(_seen_file(stream), "w", encoding="utf-8") as f:
+def _save_seen(channel_id, seen, counts=None):
+    with private_data.open_for_write(_seen_file(channel_id), "w", encoding="utf-8") as f:
         json.dump({"keys": sorted(seen), "counts": dict(sorted((counts or {}).items()))}, f)
 
 
@@ -473,13 +444,10 @@ def poll_reactions_stream(stream, channel_id, token, owner, limit=_PAGE, message
     `messages` is the page this tick already read for the channel (newest first)."""
     if not owner:
         raise RuntimeError("reaction polling requires an explicit owner")
-    prepare_state()
-    stream_name = stream
-    stream = _key(stream, channel_id)
     msgs = messages if messages is not None else _fetch(channel_id, token, limit=limit)
     if not msgs:
         return []
-    stored, stored_counts = _load_seen(stream)
+    stored, stored_counts = _load_seen(channel_id)
     seen = set(stored)
     baseline = _reaction_baseline(channel_id, owner)
     if baseline is not None:
@@ -490,11 +458,11 @@ def poll_reactions_stream(stream, channel_id, token, owner, limit=_PAGE, message
     new = [e for e in all_events if e["key"] not in seen]
     # Stage durable work before writing the bounded seen-set.
     for event in new:
-        inbound.stage(stream_name, channel_id, event["key"], "reaction", event, state_dir())
+        inbound.stage(stream, channel_id, event["key"], "reaction", event)
     keys = {k for k in (seen | all_keys) if k.split(":", 1)[0] in window}
     counts = {slot: n for slot, n in counts.items() if slot.split(":", 1)[0] in window}
     if keys != stored or counts != stored_counts:
-        _save_seen(stream, keys, counts)
+        _save_seen(channel_id, keys, counts)
     return new
 
 
@@ -573,7 +541,7 @@ def poll(reg=None, token=None, log=None, deadline=None):
     reg = reg if reg is not None else load_registry()
     token = token or bot_token(reg)
     if not token:
-        raise RuntimeError("no bot token: set AGENT_CENTER_BOT_TOKEN, registry.reader.bot_token_ref or secrets/secrets.env")
+        raise RuntimeError("no bot token: set AGENT_CENTER_BOT_TOKEN, registry.reader.bot_token_ref or secrets/bot.env")
     # Fail CLOSED on an unresolvable owner. A reply can enqueue execution on this machine, so an
     # unset owner must stop the poll rather than quietly widen it to everyone who can post in the
     # channel. This mirrors the missing-token guard directly above.
@@ -631,7 +599,7 @@ def arm_reactions(reg, token):
     for stream, ch in channels(reg, token):
         messages = _fetch(ch, token, limit=50)
         _, keys = reaction_events(ch, token, owner, messages, strict=True)
-        _save_seen(_key(stream, ch), keys)
+        _save_seen(ch, keys)
         n += 1
     return n
 
@@ -660,7 +628,6 @@ def main():
         return 0
     if a.cmd == "arm":
         tok = bot_token(reg)
-        prepare_state()
         n = 0
         try:
             # Complete reaction admission before advancing any text cursor.
@@ -691,7 +658,7 @@ if __name__ == "__main__":
 
 
 def pending_work():
-    return inbound.pending(state_dir())
+    return inbound.pending()
 
 
 def format_reaction(event):

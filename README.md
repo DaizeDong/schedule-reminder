@@ -10,7 +10,7 @@ Track todos, events and progress in a crash-safe SQLite store; fire due reminder
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v1.1.1](https://img.shields.io/badge/Version-v1.1.1-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
 
@@ -39,8 +39,9 @@ python -m pip install -r requirements.txt
 # plus the fleet_guards package (the companion resolver), installed from its source
 ```
 
-Configuration and runtime data live only in a PRIVATE versioned companion repository named by
-`SCHEDULE_REMINDER_CONFIG`. Create it, run `skills/schedule-reminder/scripts/config_cli.py init`, set
+Configuration and every durable record live only in a PRIVATE versioned companion repository named
+by `SCHEDULE_REMINDER_CONFIG`; the live database, logs and scratch stay on this machine's local disk.
+[DATA.md](DATA.md) lists every stored file, generated from [layout.json](layout.json). Create the companion, run `skills/schedule-reminder/scripts/config_cli.py init`, set
 the registry streams, then run `skills/schedule-reminder/scripts/verify_config.py` and
 `skills/schedule-reminder/scripts/reminder.py init`. Every registry field, the bot token, upgrades
 and switching companions are in [CONFIG.md](CONFIG.md), generated from

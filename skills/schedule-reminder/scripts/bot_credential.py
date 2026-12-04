@@ -7,7 +7,7 @@ The `bot_token` secret of config.schema.json, in this order:
   reader.bot_token_ref    a credential reference (``cv://<record>/<credential>``) in the registry,
                           resolved through the credvault Python library at the moment of use; the
                           value never sits in the registry file.
-  secrets/secrets.env     an ``AGENT_CENTER_BOT_TOKEN=<value>`` line in the companion, for an install
+  secrets/bot.env     an ``AGENT_CENTER_BOT_TOKEN=<value>`` line in the companion, for an install
                           without a credential vault (the ``config-secrets`` storage row).
 
 Naming both the reference and the secrets file is a configuration error, not a preference order: a
@@ -25,8 +25,8 @@ import sys
 
 ENV_VAR = "AGENT_CENTER_BOT_TOKEN"
 REF_FIELD = "bot_token_ref"
-FILE_SOURCE = "artifact:config-secrets#AGENT_CENTER_BOT_TOKEN"
-FILE_PATH = "secrets/secrets.env"
+FILE_SOURCE = "node:bot-token#AGENT_CENTER_BOT_TOKEN"
+FILE_PATH = "secrets/bot.env"
 REF_SCHEME = "cv://"
 
 _CACHE = {}

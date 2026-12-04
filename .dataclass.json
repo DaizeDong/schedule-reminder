@@ -5,12 +5,13 @@
     "DATA is real runtime output in a PRIVATE versioned companion repository.",
     "Real DATA never exists in this public source tree, including ignored paths."
   ],
-  "_audited": "Audited store, run logs and immutable baselines, ingest cursors and durable inbound records, registry writes, creation/link/action receipts, notification receipts and prepared payloads. Receipts share the admitted SQLite database. Action workspaces and transient notification-payloads are PRIVATE output. Writers resolve DATA through the companion and refuse destinations inside the public source tree or Git metadata before creating output; there is no in-repo fallback. Explicit database paths do not bypass this check.",
+  "_audited": "Audited store, run logs and immutable baselines, ingest cursors and durable inbound records, registry writes, creation/link/action receipts, notification receipts and prepared payloads. Receipts share the admitted SQLite database. Action workspaces and prepared notification payloads are PRIVATE output. Writers resolve DATA through the companion and refuse destinations inside the public source tree or Git metadata before creating output; there is no in-repo fallback. Explicit database paths do not bypass this check.",
   "data": [
     "data/",
     "state/",
     "agent-runs/",
     "workspaces/",
+    "notifications/",
     "notification-payloads/",
     "db.sqlite3",
     "registry.json",
@@ -23,6 +24,6 @@
     "registry.json.example",
     "automation/tasks.local.json.example"
   ],
-  "_data_home": "SCHEDULE_REMINDER_DATA_DIR or the data directory of SCHEDULE_REMINDER_CONFIG. Resolved through the fleet_guards.runtime companion resolver; destinations inside this source tree are refused. PRIVATE companion DATA is versioned and backed up; PRIVATE publication is enforced by the commit-time .githooks, not at write time.",
+  "_data_home": "The PRIVATE companion named by SCHEDULE_REMINDER_CONFIG (or the proven sibling) for versioned records, and this machine's local root for the live database and scratch, both resolved by layout.json address through fleet_guards.runtime; destinations inside this source tree are refused. PRIVATE companion DATA is versioned and backed up; PRIVATE publication is enforced by the commit-time .githooks, not at write time.",
   "_run_shape_probes": []
 }

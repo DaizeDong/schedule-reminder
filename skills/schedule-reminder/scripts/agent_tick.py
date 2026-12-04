@@ -227,7 +227,6 @@ def _launch_locked(item, generation, post_reports):
         agent_task.finish(item["id"], False, "workspace missing: %s" % workspace, generation=generation)
         agent_task.release(item["id"], generation)
         return False
-    d = agent_task.run_dir(item)
     # A pythonw parent would give the child no usable stdout; a real file handle does. Prefer the
     # console interpreter anyway, since a detached child has no window to show either way.
     exe = sys.executable or "python"
@@ -235,7 +234,8 @@ def _launch_locked(item, generation, post_reports):
         cand = os.path.join(os.path.dirname(exe), "python.exe")
         if os.path.isfile(cand):
             exe = cand
-    logf = agent_task.private_data.open_for_write(os.path.join(d, "run.log"), "ab")
+    logf = agent_task.private_data.open_for_write(
+        str(agent_task.private_data.path("order-log", order=agent_task.order_name(item))), "ab")
     try:
         kw = {"creationflags": RUNNER_CREATION_FLAGS} if sys.platform == "win32" else {"start_new_session": True}
         argv = [exe, "-B", RUNNER, "--id", item["id"], "--generation", str(generation)]

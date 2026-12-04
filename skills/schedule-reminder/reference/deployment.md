@@ -22,7 +22,7 @@ and skips channel confirmations.
 
 Reminders live on the primary machine only: on a secondary machine (`CLAUDE_MACHINE_ROLE=secondary`)
 every write refuses with `secondary machine: do this on the primary` and reads stay open. `import-text`
-may rebuild a missing database directly under the companion's `data/replica/` (the read-only copy a
+may rebuild a missing database in the folder of the local `replica` node (the read-only copy a
 secondary machine reads). Change the task by editing the manifest or the companion override
 and running `install-skill` again; this repository ships no installer of its own.
 
@@ -30,18 +30,20 @@ and running `install-skill` again; this repository ships no installer of its own
 
 The companion root, the registry fields, first setup, upgrades and switching are in
 [CONFIG.md](../../../CONFIG.md); read it when installing, changing the registry, resolving the bot
-token or switching companions. The companion's `data` directory is the default DATA home;
-`SCHEDULE_REMINDER_DATA_DIR` may select another PRIVATE location. `SCHEDULE_DB_PATH` overrides
-`<data>/db.sqlite3`, and `reminder.py --db` overrides that. A write destination inside the public
+token or switching companions. Every stored file is a node of [layout.json](../../../layout.json),
+listed with its description in [DATA.md](../../../DATA.md): versioned records in the companion,
+the live database, logs, locks and scratch in this machine's local root. `SCHEDULE_DB_PATH`
+overrides the local `store` node, and `reminder.py --db` overrides that. A write destination inside the public
 source tree or Git metadata is refused, and a write below an uninitialized companion fails instead of
 creating it. There is no in-repo fallback.
 
 ## Database
 
 Initialize or additively upgrade the database with `reminder.py init`; reads do not migrate. The
-SQLite file itself is not committed to the companion: `reminder.py export-text --out <dir>` writes
-one `<table>.jsonl` per table, receipts and counters included (sorted, one JSON object per line), and the nightly companion sync
-commits those instead. `reminder.py import-text --from <dir>` rebuilds a missing database from them.
+SQLite file itself is not committed to the companion: `reminder.py export-text` writes the
+`store-export` node, one `<table>.jsonl` per table, receipts and counters included (sorted, one JSON
+object per line), and the nightly companion sync commits those instead. `reminder.py import-text`
+rebuilds a missing database from them. Both take `--out` / `--from` to name another folder.
 Do not copy a live WAL database as an ordinary file.
 
 `SCHEDULE_ACTION_WORKSPACE` must name an existing absolute directory inside the PRIVATE data

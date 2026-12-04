@@ -1,48 +1,54 @@
-"""Resolve runtime DATA locations in the private companion and keep writes out of the public source tree.
+"""Resolve runtime DATA locations by layout.json address and keep writes out of the public source tree.
 
-There is no runtime visibility proof. Where DATA lives is decided by resolution: the companion
-directory (or an explicit override), never an in-repo fallback. A write is refused only by cheap
-path checks: the destination must not be inside this repository's source tree or Git metadata,
-and must not reach through a filesystem alias. Publication safety is enforced at commit time by
-the fleet-guards commit and push hooks, not on every runtime write.
+Code names an address (`path("channel-cursor", channel=...)`); layout.json at the repository root
+decides where it lives: in the PRIVATE companion (config, secrets, data) or in this machine's local
+root (live database, logs, locks, scratch). The companion is SCHEDULE_REMINDER_CONFIG or the proven
+sibling; there is no in-repo fallback and no runtime visibility proof. A write is refused only by
+cheap path checks: the destination must not be inside this repository's source tree or Git metadata,
+and must not reach through a filesystem alias. Publication safety is enforced at commit time by the
+fleet-guards commit and push hooks, not on every runtime write.
 """
 from pathlib import Path
 from contextlib import contextmanager
+import hashlib
 import ntpath
 import os
 import stat
 import time
 
 SOURCE = Path(__file__).resolve().parents[3]
+_LAYOUT = []
+
+
+def layout():
+    """The compiled layout.json bound to the companion; built once per process."""
+    if not _LAYOUT:
+        try:
+            from fleet_guards.runtime import layout as compile_layout
+        except ImportError as error:
+            raise ImportError('fleet_guards is not installed; run: pip install -e "$(git config --get fleet.guards)"') from error
+        _LAYOUT.append(compile_layout(source_root=SOURCE))
+    return _LAYOUT[0]
 
 
 def config_root():
     try:
-        from fleet_guards.runtime import companion_resolver
-    except ImportError as error:
-        raise ImportError('fleet_guards is not installed; run: pip install -e "$(git config --get fleet.guards)"') from error
-    # A DATA override selects output storage, not the registry/inbox companion, so discovery
-    # runs without SCHEDULE_REMINDER_DATA_DIR in the environment.
-    data_override = os.environ.pop('SCHEDULE_REMINDER_DATA_DIR', None)
-    try:
-        root = companion_resolver(source_root=SOURCE).resolve_companion_root('schedule-reminder')
-    except RuntimeError as error:
+        root = layout().companion_root(required=False)
+    except (RuntimeError, ValueError) as error:
         raise ValueError('Schedule companion discovery failed: '+str(error)) from error
-    finally:
-        if data_override is not None:
-            os.environ['SCHEDULE_REMINDER_DATA_DIR'] = data_override
     if root is None:
         raise ValueError('Uninitialized: clone the PRIVATE schedule-reminder-config companion or set SCHEDULE_REMINDER_CONFIG')
     return assert_writable_path(root).resolve()
 
 
-def data_dir():
-    selected = os.environ.get('SCHEDULE_REMINDER_DATA_DIR')
-    return assert_writable_path(selected).resolve() if selected else config_root()/'data'
+def path(address, **params):
+    """Where an address lives, with no disk access; raises when the companion is missing."""
+    config_root()
+    return layout().path(address, **params)
 
 
 def registry_path():
-    return assert_writable_path(os.environ.get('AGENT_CENTER_CONFIG') or config_root()/'registry.json').resolve()
+    return assert_writable_path(os.environ.get('AGENT_CENTER_CONFIG') or path('registry')).resolve()
 
 
 def assert_writable_path(destination):
@@ -147,10 +153,16 @@ def open_for_write(destination, mode="w", *args, **kwargs):
         raise
 
 
+def lock_path(key):
+    """The lock file for a record or a named lifecycle, in this machine's local `locks` tree."""
+    return path('locks', sub=hashlib.sha256(str(key).encode('utf-8')).hexdigest()[:40]+'.lock')
+
+
 @contextmanager
-def file_lock(destination):
-    """Serialize a DATA record update across worker processes, including Windows."""
-    with open_for_write(destination, 'a+b') as stream:
+def file_lock(key):
+    """Serialize a DATA record update across worker processes, including Windows. `key` names the
+    record (usually its path); the lock file lives in the local root, never beside the record."""
+    with open_for_write(lock_path(key), 'a+b') as stream:
         stream.seek(0, os.SEEK_END)
         if stream.tell() == 0:
             stream.write(b'0')

@@ -1,0 +1,186 @@
+{
+  "layout_version": 2,
+  "skill": "schedule-reminder",
+  "companion": {
+    "config": {
+      "nodes": {
+        "registry": {
+          "path": "registry.json",
+          "format": "json",
+          "description": "Streams, the owner, the bot token reference and inbound command handlers; overrides only, never copies of defaults."
+        }
+      }
+    },
+    "secrets": {
+      "nodes": {
+        "bot-token": {
+          "path": "bot.env",
+          "format": "text",
+          "writer": "owner",
+          "track": "local",
+          "recovery": "credential-store",
+          "description": "The bot token as one AGENT_CENTER_BOT_TOKEN=value line, for an install that neither injects the variable nor names a vault reference."
+        }
+      }
+    },
+    "data": {
+      "nodes": {
+        "store-export": {
+          "path": "export",
+          "entry": "{table}.jsonl",
+          "params": {"table": "[a-z][a-z_]*"},
+          "format": "jsonl",
+          "schema": "reminder.py export-text: one sorted JSON object per row",
+          "description": "Text record of the store, one file per table, receipts and counters included; the versioned form of the live database and what a restore imports."
+        },
+        "notifications": {
+          "path": "notifications",
+          "entry": "{payload}.txt",
+          "params": {"payload": "[0-9a-f]{32}"},
+          "format": "text",
+          "schema": "reference/notification-receipts.md",
+          "description": "Prepared payload a notification receipt names, kept while that receipt is kept so the send can be reconciled."
+        },
+        "inbound": {
+          "path": "inbound",
+          "description": "Everything the bus has read: where each channel was read up to, and the work staged from it.",
+          "nodes": {
+            "channels": {
+              "path": "channels",
+              "each": "{channel}",
+              "params": {"channel": "[0-9]+"},
+              "description": "One folder per channel the bus reads, keyed on the channel id so a rename never re-reads history.",
+              "nodes": {
+                "channel-cursor": {
+                  "path": "cursor.txt",
+                  "format": "text",
+                  "description": "Id of the last message read; a missing cursor makes the next poll start from recent history."
+                },
+                "channel-reactions": {
+                  "path": "reactions-seen.json",
+                  "format": "json",
+                  "description": "Owner reactions already staged and the reaction counts last read, bounded to the recent window."
+                },
+                "channel-baseline": {
+                  "path": "reaction-baseline.json",
+                  "format": "json",
+                  "description": "Reactions present when the channel was first admitted, so old reactions are never staged as new."
+                }
+              }
+            },
+            "inbound-records": {
+              "path": "records",
+              "entry": "{record}.json",
+              "params": {"record": "[0-9a-f]{64}"},
+              "format": "json",
+              "schema": "reference/inbound.md, Recovery",
+              "description": "Durable record of every staged message or reaction and its command result, kept while it is pending or may be retried."
+            },
+            "dispatch-claims": {
+              "path": "claims",
+              "entry": "{claim}.json",
+              "params": {"claim": "[0-9a-f]{64}"},
+              "format": "json",
+              "description": "One claim per dispatched message, so a message read twice runs once."
+            }
+          }
+        },
+        "work": {
+          "path": "work",
+          "description": "Work the owner delegated: agent work orders and the outputs of todo actions.",
+          "nodes": {
+            "orders": {
+              "path": "orders",
+              "each": "{order}",
+              "params": {"order": "[0-9a-z][0-9a-z-]*"},
+              "description": "One folder per agent work order, named by the order's run directory.",
+              "nodes": {
+                "order-request": {
+                  "path": "request.txt",
+                  "format": "text",
+                  "description": "The work order as the runner received it."
+                },
+                "order-events": {
+                  "path": "events.jsonl",
+                  "format": "jsonl",
+                  "description": "Append-only lifecycle events: enqueue, launch, stall, stop and finish."
+                },
+                "order-attempts": {
+                  "path": "attempts",
+                  "type": "tree",
+                  "description": "Per attempt, approach and round, the executor's answer and an approach's final state; prompts and raw records stay local."
+                }
+              }
+            },
+            "actions": {
+              "path": "actions",
+              "type": "tree",
+              "writer": "importer",
+              "description": "Workspaces of todo actions, one folder per action, holding its report and evidence; the action runner writes them."
+            }
+          }
+        }
+      }
+    },
+    "optional": ["automation"]
+  },
+  "local": {
+    "nodes": {
+      "store": {
+        "path": "store.sqlite3",
+        "format": "sqlite",
+        "rebuild": "python skills/schedule-reminder/scripts/reminder.py import-text",
+        "description": "Live database of items, events, receipts and work actions, with its WAL files; on a local disk, written by the primary, exported nightly to store-export."
+      },
+      "replica": {
+        "path": "replica/store.sqlite3",
+        "format": "sqlite",
+        "rebuild": "python skills/schedule-reminder/scripts/reminder.py --db <replica> import-text",
+        "description": "Read-only copy a secondary machine reads, rebuilt from store-export."
+      },
+      "owner-dm": {
+        "path": "owner-dm.txt",
+        "format": "text",
+        "description": "Owner id and direct-message channel id, so the direct message is opened once; asked again when missing."
+      },
+      "ingest-log": {
+        "path": "logs/ingest.log",
+        "format": "text",
+        "description": "Diagnostic log of the inbound step; the durable outcome is the inbound record."
+      },
+      "locks": {
+        "path": "locks",
+        "type": "tree",
+        "description": "Cross-process lock files, one per locked record; recreated on use."
+      },
+      "order-scratch": {
+        "path": "orders",
+        "each": "{order}",
+        "params": {"order": "[0-9a-z][0-9a-z-]*"},
+        "description": "Per work order, what stays on the machine that ran it.",
+        "nodes": {
+          "order-log": {
+            "path": "run.log",
+            "format": "text",
+            "description": "Runner process output."
+          },
+          "order-rounds": {
+            "path": "rounds",
+            "type": "tree",
+            "description": "Per attempt, approach and round, the prompt sent, the raw executor record and the verify output."
+          }
+        }
+      },
+      "order-workspaces": {
+        "path": "workspaces",
+        "type": "tree",
+        "description": "Working folders for orders that name no usable folder of their own, one per action identity."
+      },
+      "verify-scratch": {
+        "path": "verify",
+        "type": "tree",
+        "description": "Working folder of a verify command that has no workspace; empty after each verification."
+      }
+    }
+  }
+}

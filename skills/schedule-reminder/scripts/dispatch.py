@@ -180,7 +180,7 @@ def _thread_key(title):
 def _order_workspace(requested, key):
     """A requested folder that exists is used in place. An order with no usable folder (none
     requested, a missing one, the home directory or a filesystem root) gets its own workspace in
-    the private companion, so its files stay out of the home directory."""
+    this machine's local root, so its files stay out of the home directory."""
     if requested:
         workspace, note = agent_task.resolve_workspace(requested)
         if note is None and os.path.abspath(workspace) not in (

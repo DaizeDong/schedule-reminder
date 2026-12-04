@@ -158,11 +158,13 @@ def cmd_init(a):
 
 
 def cmd_export_text(a):
-    return _emit({"exported": store.export_text(a.out, db_path=a.db), "out": a.out})
+    out = a.out or store.export_dir()
+    os.makedirs(out, exist_ok=True)
+    return _emit({"exported": store.export_text(out, db_path=a.db), "out": out})
 
 
 def cmd_import_text(a):
-    return _emit({"imported": store.import_text(a.from_dir, db_path=a.db)})
+    return _emit({"imported": store.import_text(a.from_dir or store.export_dir(), db_path=a.db)})
 
 
 def cmd_add(a):
@@ -307,9 +309,9 @@ def build_parser():
 
     sub.add_parser("init").set_defaults(fn=cmd_init)
     s = sub.add_parser("export-text"); s.set_defaults(fn=cmd_export_text)
-    s.add_argument("--out", required=True, help="existing directory for one <table>.jsonl per table")
+    s.add_argument("--out", default=None, help="directory for one <table>.jsonl per table; default the store-export node")
     s = sub.add_parser("import-text"); s.set_defaults(fn=cmd_import_text)
-    s.add_argument("--from", dest="from_dir", required=True, help="directory written by export-text")
+    s.add_argument("--from", dest="from_dir", default=None, help="directory written by export-text; default the store-export node")
 
     s = sub.add_parser("work-feed", help="read-only work projection; never initializes or migrates")
     s.set_defaults(fn=cmd_work_feed)

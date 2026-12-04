@@ -10,7 +10,7 @@
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v1.1.1](https://img.shields.io/badge/Version-v1.1.1-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
 
@@ -34,7 +34,7 @@ python -m pip install -r requirements.txt
 # 另外要从源码装 fleet_guards 包（伴生仓解析器）
 ```
 
-配置和运行数据只放在一个私有、入版本管理的伴生仓里，位置由 `SCHEDULE_REMINDER_CONFIG` 指定。先建好这个仓，运行 `skills/schedule-reminder/scripts/config_cli.py init`，填好 registry 里的各个流，再依次运行 `skills/schedule-reminder/scripts/verify_config.py` 和 `skills/schedule-reminder/scripts/reminder.py init`。registry 的每个字段、机器人 token、升级和切换伴生仓都写在 [CONFIG.md](CONFIG.md) 里，这份文档由 [config.schema.json](config.schema.json) 生成。存储位置的覆盖、数据库，以及 [automation/tasks.json](automation/tasks.json) 里声明的每 5 分钟一次的任务，见 [deployment.md](skills/schedule-reminder/reference/deployment.md)。本仓库不带任务安装器，由读取这份清单的注册工具来安装。
+配置和所有要留存的记录只放在一个私有、入版本管理的伴生仓里，位置由 `SCHEDULE_REMINDER_CONFIG` 指定；正在用的数据库、日志和临时文件留在本机磁盘上。存了哪些文件、各放在哪，见 [DATA.md](DATA.md)，它由 [layout.json](layout.json) 生成。先建好这个仓，运行 `skills/schedule-reminder/scripts/config_cli.py init`，填好 registry 里的各个流，再依次运行 `skills/schedule-reminder/scripts/verify_config.py` 和 `skills/schedule-reminder/scripts/reminder.py init`。registry 的每个字段、机器人 token、升级和切换伴生仓都写在 [CONFIG.md](CONFIG.md) 里，这份文档由 [config.schema.json](config.schema.json) 生成。存储位置的覆盖、数据库，以及 [automation/tasks.json](automation/tasks.json) 里声明的每 5 分钟一次的任务，见 [deployment.md](skills/schedule-reminder/reference/deployment.md)。本仓库不带任务安装器，由读取这份清单的注册工具来安装。
 
 ## 局限
 

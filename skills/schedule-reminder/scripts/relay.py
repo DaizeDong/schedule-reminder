@@ -628,7 +628,7 @@ def send(content: str, stream: str | None = None, channel_id: str | None = None,
         return False
     token = bot_token(reg)
     if not token:
-        sys.stderr.write("relay: no usable bot token (AGENT_CENTER_BOT_TOKEN, reader.bot_token_ref or secrets/secrets.env); "
+        sys.stderr.write("relay: no usable bot token (AGENT_CENTER_BOT_TOKEN, reader.bot_token_ref or secrets/bot.env); "
                          "cannot use the bot transport\n")
         return False
     return _post_bot(str(chan), content, files, token)

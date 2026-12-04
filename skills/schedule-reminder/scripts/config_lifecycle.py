@@ -2,7 +2,7 @@
 
 `load()` returns the effective registry (config.schema.json `registry`, defaults filled) or raises
 skill_config.ConfigProblem with a masked message that names the fix. The registry is the companion's
-registry.json, found through the same discovery as runtime DATA, or the file AGENT_CENTER_CONFIG
+config/registry.json, found through the same discovery as runtime DATA, or the file AGENT_CENTER_CONFIG
 names. `load_or_empty()` is the degrading form for delivery and polling paths. `doctor()` adds the
 per-capability readiness that the schema cannot express. Nothing here sends, opens a database or
 prints a credential.
@@ -25,13 +25,13 @@ def check_registry(view):
     """Cross-field check declared in x-config.checks: a pure (view) -> [message]."""
     streams = (view.get("registry") or {}).get("streams") or {}
     if not streams:
-        return ["registry.json /streams: needs at least one destination"]
+        return ["registry /streams: needs at least one destination"]
     bare = sum(1 for entry in streams.values() if not entry.get("webhook") and not entry.get("channel_id"))
-    return ["registry.json /streams/*: %d stream(s) have neither webhook nor channel_id" % bare] if bare else []
+    return ["registry /streams/*: %d stream(s) have neither webhook nor channel_id" % bare] if bare else []
 
 
 def registry_file(path=None):
-    """The registry file in use: an explicit path, AGENT_CENTER_CONFIG, else the companion's registry.json."""
+    """The registry file in use: an explicit path, AGENT_CENTER_CONFIG, else the companion's registry node."""
     return Path(path) if path else Path(private_data.registry_path())
 
 
@@ -80,7 +80,7 @@ def readiness(registry, capabilities="store,remind"):
         if not (webhook.scheme == "https" and webhook.netloc and webhook.path) and not (
                 entry.get("channel_id") and token_ready):
             errors.append("a channel-only stream needs the bot_token secret (AGENT_CENTER_BOT_TOKEN, "
-                          "reader.bot_token_ref or secrets/secrets.env)")
+                          "reader.bot_token_ref or secrets/bot.env)")
             break
     if selected & {"ingest", "work"}:
         if not registry.get("guild_id"):

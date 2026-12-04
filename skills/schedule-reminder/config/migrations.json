@@ -1,12 +1,58 @@
 {
   "transitions": [
     {
-      "from": 0, "to": 1, "kind": "transform", "module": "0001_from_legacy.py",
+      "from": 0,
+      "to": 1,
+      "kind": "transform",
+      "module": "0001_from_legacy.py",
       "summary": "Adopt config.schema.json; registry.json keeps its path and every key the readers use, while its version marker and comment keys are dropped and the stamp records the schema",
-      "legacy_markers": ["registry.json"],
-      "sources": ["registry.json"],
-      "retire": ["/version", "/schema_version", "/guild_name", "/_note", "/big_brother/transport", "/big_brother/desc",
-                 "/reader/note", "/commands/_note", "/streams/*/_why_inbound_false", "/streams/*/_why_registered"]
+      "legacy_markers": [
+        "registry.json"
+      ],
+      "sources": [
+        "registry.json"
+      ],
+      "retire": [
+        "/version",
+        "/schema_version",
+        "/guild_name",
+        "/_note",
+        "/big_brother/transport",
+        "/big_brother/desc",
+        "/reader/note",
+        "/commands/_note",
+        "/streams/*/_why_inbound_false",
+        "/streams/*/_why_registered"
+      ]
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "kind": "transform",
+      "module": "0002_layout_tree.py",
+      "layout": "v2.json",
+      "summary": "Adopt layout.json: one tree with a description on every node. The registry moves to config/, channel cursors and reaction state into one folder per channel, staged inbound work and dispatch claims under data/inbound, agent work orders and todo-action workspaces under data/work; the live database, replica, logs, locks, prompts and scratch move to the machine-local root",
+      "sources": [
+        "registry.json",
+        "state/*",
+        "state/inbound/*",
+        "state/dispatch/*",
+        "agent-runs/*/request.txt",
+        "agent-runs/*/events.jsonl",
+        "agent-runs/*/*/last.json",
+        "agent-runs/*/*/*/answer.txt",
+        "agent-runs/*/*/*/*/answer.txt"
+      ],
+      "data_moves": [
+        {
+          "from": "registry.json",
+          "to": "config/registry.json"
+        },
+        {
+          "from": "data/todo-actions",
+          "to": "data/work/actions"
+        }
+      ]
     }
   ]
 }
