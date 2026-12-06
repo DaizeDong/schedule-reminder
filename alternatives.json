@@ -1,0 +1,102 @@
+{
+  "checked": "2026-12-06",
+  "criteria": [
+    {
+      "id": "workspace",
+      "label": {
+        "en": "Where You Work",
+        "zh-CN": "使用环境"
+      }
+    },
+    {
+      "id": "workflow",
+      "label": {
+        "en": "What You Can Do",
+        "zh-CN": "能做什么"
+      }
+    }
+  ],
+  "projects": [
+    {
+      "name": "schedule-reminder",
+      "url": "skills/schedule-reminder/SKILL.md",
+      "self": true,
+      "values": {
+        "workspace": {
+          "en": "Claude Code and a local SQLite database",
+          "zh-CN": "Claude Code 和本机 SQLite 数据库"
+        },
+        "workflow": {
+          "en": "Track task progress across sessions and send due reminders to Discord",
+          "zh-CN": "跨会话跟踪任务进度，在 Discord 收到到期提醒"
+        }
+      }
+    },
+    {
+      "name": "Reminder Bot",
+      "url": "https://reminder-bot.com/help/create_reminder",
+      "values": {
+        "workspace": {
+          "en": "Discord slash command or web dashboard",
+          "zh-CN": "Discord 斜杠命令或网页控制台"
+        },
+        "workflow": {
+          "en": "Schedule a message with `/remind` and mention a user or role",
+          "zh-CN": "用 `/remind` 定时发消息，可在消息里提及用户或角色"
+        }
+      }
+    },
+    {
+      "name": "Todoist CLI",
+      "url": "https://github.com/todoist/todoist-cli#usage",
+      "values": {
+        "workspace": {
+          "en": "Todoist account and the `td` CLI",
+          "zh-CN": "Todoist 账号和 `td` 命令行"
+        },
+        "workflow": {
+          "en": "Add a task in natural language and list today’s and overdue tasks with `td today`",
+          "zh-CN": "用日常语言添加任务，用 `td today` 查看今天到期和已经逾期的任务"
+        }
+      }
+    },
+    {
+      "name": "Apple Ecosystem MCP",
+      "url": "https://github.com/abhinavag-svg/apple-ecosystem-mcp#capabilities",
+      "values": {
+        "workspace": {
+          "en": "Apple Reminders and Calendar on a Mac",
+          "zh-CN": "Mac 上的提醒事项和日历"
+        },
+        "workflow": {
+          "en": "Manage reminder lists and review overdue items alongside calendar events",
+          "zh-CN": "管理提醒事项列表，把逾期事项和日历安排放在一起查看"
+        }
+      }
+    },
+    {
+      "name": "Reminders Bridge",
+      "url": "https://github.com/brianharms/reminder-watch#how-it-works",
+      "values": {
+        "workspace": {
+          "en": "Apple Reminders lists shared between iPhone and Mac",
+          "zh-CN": "iPhone 和 Mac 同步的提醒事项列表"
+        },
+        "workflow": {
+          "en": "Send a prompt from the phone to Claude Code on the Mac and read the result on the phone",
+          "zh-CN": "从手机给 Mac 上的 Claude Code 派任务，再回到手机看结果"
+        }
+      }
+    }
+  ],
+  "measured": [
+    {
+      "date": "2026-12-06",
+      "result": {
+        "en": "In a fresh local database, the CLI returned one synthetic task at its deadline. After `done`, progress was 100% and the same `due` query returned zero tasks.",
+        "zh-CN": "在一个新建的本地数据库里，运行 `due` 查到一条到期的示例任务。用 `done` 完成它后，进度变为 100%，再用相同的时间查询，到期任务为零。"
+      },
+      "evidence": "skills/schedule-reminder/reference/cli.md#verbs"
+    }
+  ]
+}

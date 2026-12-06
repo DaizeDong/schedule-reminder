@@ -1,0 +1,27 @@
+{
+  "name": "schedule-reminder",
+  "owner": {
+    "name": "DaizeDong"
+  },
+  "metadata": {
+    "description": "Tracks todos, events and deadlines across sessions and sends due reminders to Discord. Use for “remind me on Friday”, “what’s still due?” or “帮我记个待办，到期在 Discord 提醒我”。"
+  },
+  "plugins": [
+    {
+      "name": "schedule-reminder",
+      "source": "./",
+      "description": "Tracks todos, events and deadlines across sessions and sends due reminders to Discord. Use for “remind me on Friday”, “what’s still due?” or “帮我记个待办，到期在 Discord 提醒我”。",
+      "tags": [
+        "scheduler",
+        "reminder",
+        "task-management",
+        "todo",
+        "sqlite",
+        "cli",
+        "discord",
+        "deadline-tracking",
+        "automation"
+      ]
+    }
+  ]
+}

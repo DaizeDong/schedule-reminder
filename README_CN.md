@@ -4,7 +4,7 @@
 [English](README.md) | **简体中文**
 <!-- /generated:languages -->
 
-在不怕崩溃的 SQLite 库里记待办、事件和进度，到点通过 Discord 提醒，对外只有一套稳定的 CLI/JSON 接口。
+在 Windows 上用 Claude Code 记待办、设截止时间。换个会话也能接着查进度，到期会在 Discord 收到提醒。
 
 <!-- generated:badges -->
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
@@ -14,27 +14,41 @@
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
 
-## 这是什么
+其他技能也能通过同一套带版本号的 JSON 命令行接口添加截止时间、查询逾期任务或把任务标为完成。计划任务每五分钟查一次本地 SQLite 数据库，电脑从睡眠中唤醒后会补发到期提醒。在已配置的 Discord 频道里，你还可以回复消息，更新任务或让代理接手工作。[用法和命令](skills/schedule-reminder/SKILL.md)
 
-schedule-reminder 是一个 Claude Code skill，也是别的 skill 依赖的底座：它们通过带版本号的 CLI/JSON 接口（`api_version`）往这里写提醒、读任务进度，从不直接碰数据库。Agent Center 总线也放在这里：`relay.py` 是唯一的 Discord 出口；入站那一半把机主在 Discord 里的回复转成提醒池的改动或 agent 工单。
+## 同类项目
 
-它不做日历同步，不是通用的 Discord 机器人，也不是发一次就完的通知器。只想发一条不用存下来的消息，直接调 relay 就行。工作原理和全部命令见 [SKILL.md](skills/schedule-reminder/SKILL.md)。
+<!-- generated:comparison -->
+| 项目 | 使用环境 | 能做什么 |
+|---|---|---|
+| **[schedule-reminder](skills/schedule-reminder/SKILL.md)** | Claude Code 和本机 SQLite 数据库 | 跨会话跟踪任务进度，在 Discord 收到到期提醒 |
+| [Reminder Bot](https://reminder-bot.com/help/create_reminder) | Discord 斜杠命令或网页控制台 | 用 `/remind` 定时发消息，可在消息里提及用户或角色 |
+| [Todoist CLI](https://github.com/todoist/todoist-cli#usage) | Todoist 账号和 `td` 命令行 | 用日常语言添加任务，用 `td today` 查看今天到期和已经逾期的任务 |
+| [Apple Ecosystem MCP](https://github.com/abhinavag-svg/apple-ecosystem-mcp#capabilities) | Mac 上的提醒事项和日历 | 管理提醒事项列表，把逾期事项和日历安排放在一起查看 |
+| [Reminders Bridge](https://github.com/brianharms/reminder-watch#how-it-works) | iPhone 和 Mac 同步的提醒事项列表 | 从手机给 Mac 上的 Claude Code 派任务，再回到手机看结果 |
 
-```json
-{"api_version": "1.0.0", "ok": true, "item": {"id": "00000000-0000-7000-8000-000000000061",
- "kind": "task", "title": "Prepare AcmeCorp report", "state": "pending", "progress": 0,
- "due_at": "2031-06-12T10:00:00.000000+00:00", "source": "my-skill", "idempotency_key": "my-skill:61"}}
-```
+资料核对日期为 2026-12-06，项目链接指向各自的说明。
+
+- 在一个新建的本地数据库里，运行 `due` 查到一条到期的示例任务。用 `done` 完成它后，进度变为 100%，再用相同的时间查询，到期任务为零。 (2026-12-06, [证据](skills/schedule-reminder/reference/cli.md#verbs))
+<!-- /generated:comparison -->
 
 ## 安装
 
-```bash
-git clone https://github.com/DaizeDong/schedule-reminder.git ~/.claude/plugins/schedule-reminder
-python -m pip install -r requirements.txt
-# 另外要从源码装 fleet_guards 包（伴生仓解析器）
+在 Claude Code 2.1.275 或更新版本中使用第一条命令。使用 skills CLI 时，运行第二条。
+
+<!-- generated:install -->
+```text
+/plugin install schedule-reminder --marketplace DaizeDong/schedule-reminder
 ```
 
-配置和所有要留存的记录只放在一个私有、入版本管理的伴生仓里，位置由 `SCHEDULE_REMINDER_CONFIG` 指定；正在用的数据库、日志和临时文件留在本机磁盘上。存了哪些文件、各放在哪，见 [DATA.md](DATA.md)，它由 [layout.json](layout.json) 生成。先建好这个仓，运行 `skills/schedule-reminder/scripts/config_cli.py init`，填好 registry 里的各个流，再依次运行 `skills/schedule-reminder/scripts/verify_config.py` 和 `skills/schedule-reminder/scripts/reminder.py init`。registry 的每个字段、机器人 token、升级和切换伴生仓都写在 [CONFIG.md](CONFIG.md) 里，这份文档由 [config.schema.json](config.schema.json) 生成。存储位置的覆盖、数据库，以及 [automation/tasks.json](automation/tasks.json) 里声明的每 5 分钟一次的任务，见 [deployment.md](skills/schedule-reminder/reference/deployment.md)。本仓库不带任务安装器，由读取这份清单的注册工具来安装。
+```bash
+npx skills add DaizeDong/schedule-reminder
+```
+<!-- /generated:install -->
+
+运行脚本需要完整的仓库，脚本会读取仓库根目录里的配置规范和存储布局。请在运行技能的 Python 环境中安装 [fleet-guards](https://github.com/DaizeDong/fleet-guards)。安装[完整依赖](requirements.txt)还需要有权访问私有的 `llmcall` 包，代理执行任务时会用到它。
+
+创建一个私有伴生仓，把 `SCHEDULE_REMINDER_CONFIG` 指向它，再按[初始化说明](CONFIG.md#starting-a-new-companion)配置 Discord 并初始化 SQLite。要自动发送提醒，还需在主机上注册 [Windows 计划任务](skills/schedule-reminder/reference/deployment.md#scheduled-task)。
 
 ## 局限
 

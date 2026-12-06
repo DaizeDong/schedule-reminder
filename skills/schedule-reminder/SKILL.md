@@ -1,6 +1,6 @@
 ---
 name: schedule-reminder
-description: Persistent store for todos, events, deadlines and progress with pending/doing/done states; fires due reminders via Discord; stable CLI/JSON API other skills call.
+description: Tracks todos, events and deadlines across sessions and sends due reminders to Discord. Use for “remind me on Friday”, “what’s still due?” or “帮我记个待办，到期在 Discord 提醒我”。
 ---
 
 # schedule-reminder, the Schedule and Memo Base
