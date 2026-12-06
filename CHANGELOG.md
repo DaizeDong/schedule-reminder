@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.3.0] - 2026-12-06
+
+- Add a Claude Code marketplace for schedule-reminder and publish the skill description there in English and Chinese.
+- Document installation and runtime requirements in both READMEs. Compare four alternatives using their own documentation and record a local reminder CLI run.
+
 ## [1.2.2] - 2026-12-04
 
 ### Fixed
